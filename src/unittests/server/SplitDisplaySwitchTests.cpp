@@ -529,4 +529,20 @@ void SplitDisplaySwitchTests::delayedSwitch_entersTheDisplayItWaitedFor()
   QCOMPARE(desk.events.switches, Switches({kMac, kWindows}));
 }
 
+void SplitDisplaySwitchTests::failedLeave_keepsRoutingFromTheServer()
+{
+  Desk desk(Layout::Split);
+
+  // Windows refuses to let go of the cursor once, as it can while a
+  // secure desktop is up
+  desk.windows->canLeaveNow = false;
+  desk.moveOnWindows(1919, 540);
+  QVERIFY(desk.events.switches.empty());
+
+  desk.windows->canLeaveNow = true;
+  desk.moveOnWindows(0, 540);
+  QCOMPARE(desk.events.switches, Switches({kMac}));
+  QCOMPARE(desk.mac->enters.back().first, kBuiltIn.x + kBuiltIn.w - 1);
+}
+
 QTEST_MAIN(SplitDisplaySwitchTests)

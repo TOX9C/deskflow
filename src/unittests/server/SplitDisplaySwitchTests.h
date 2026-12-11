@@ -19,6 +19,7 @@ class SplitDisplaySwitchTests : public QObject
 private Q_SLOTS:
   void initTestCase();
   void delayedSwitch_entersTheDisplayItWaitedFor();
+  void failedLeave_keepsRoutingFromTheServer();
 
 private:
   Log m_log;

@@ -468,7 +468,6 @@ void Server::switchComputer(Target target, int32_t x, int32_t y, bool forScreens
   m_yDelta = 0;
   m_xDelta2 = 0;
   m_yDelta2 = 0;
-  m_activeDisplay = target.display;
 
   // wrapping means leaving the active computer and entering it again.
   // since that's a waste of time we skip that and just warp the
@@ -506,6 +505,7 @@ void Server::switchComputer(Target target, int32_t x, int32_t y, bool forScreens
 
     // cut over
     m_active = dst;
+    m_activeDisplay = target.display;
 
     // increment enter sequence number
     ++m_seqNum;
@@ -527,6 +527,7 @@ void Server::switchComputer(Target target, int32_t x, int32_t y, bool forScreens
     auto *info = new Server::SwitchToComputerInfo(m_active->getName());
     m_events->addEvent(Event(EventTypes::ServerComputerSwitched, this, info));
   } else {
+    m_activeDisplay = target.display;
     m_active->mouseMove(x, y);
   }
 }
