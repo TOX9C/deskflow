@@ -10,9 +10,9 @@
 #include "common/Enums.h"
 #include "common/Settings.h"
 #include "gui/FileTail.h"
+#include "gui/config/ServerConfig.h"
 #include "gui/core/CursorLockStatus.h"
 #include "gui/core/LogLineBuffer.h"
-#include "gui/config/ServerConfig.h"
 
 #include <QMutex>
 #include <QObject>
