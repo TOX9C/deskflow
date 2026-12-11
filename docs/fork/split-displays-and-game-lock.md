@@ -54,7 +54,7 @@ A switch that crosses no edge, such as a hotkey or the end of the screen saver, 
 3. The display with a cell that is nearest the cursor. The cursor moves onto that display.
 4. The first display cell, when the client reported none of the displays that have a cell. Its bounds are the whole computer.
 
-Display numbers follow the arrangement, so plugging or unplugging a display can renumber them. When the shape or display list of the active client changes, the server finds the active cell again from the cursor the same way.
+Display numbers follow the arrangement, so plugging or unplugging a display can renumber them. When the shape or display list of the active client changes, or a reloaded config changes the layout, the server finds the active cell again from the cursor the same way.
 
 ### Config file
 

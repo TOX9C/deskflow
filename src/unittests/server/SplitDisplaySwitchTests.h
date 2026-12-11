@@ -26,6 +26,8 @@ private Q_SLOTS:
   void hotkeySwitch_wholeComputerLayout_entersWholeComputer();
   void screensaverEnd_onClientWithoutDisplayList_canLeaveAgain();
   void activeDisplayUnplugged_routesFromDisplayUnderCursor();
+  void reloadWholeToSplit_whileOnMac_canLeaveAgain();
+  void reloadSplitToWhole_whileOnMac_canLeaveAgain();
 
 private:
   Log m_log;

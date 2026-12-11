@@ -643,4 +643,40 @@ void SplitDisplaySwitchTests::activeDisplayUnplugged_routesFromDisplayUnderCurso
   QCOMPARE(desk.events.switches, Switches({kMac, kWindows}));
 }
 
+void SplitDisplaySwitchTests::reloadWholeToSplit_whileOnMac_canLeaveAgain()
+{
+  Desk desk(Layout::Whole);
+
+  // the whole Mac is entered at its right edge, on the external display
+  desk.moveOnWindows(0, 540);
+  QCOMPARE(desk.events.switches, Switches({kMac}));
+  QCOMPARE(desk.mac->enters.back().first, kMacShape.x + kMacShape.w - 1);
+
+  desk.reload(Layout::Split);
+
+  // the left edge of the external display now leads to Windows
+  desk.moveOnMac(kExternal.x - (kMacShape.x + kMacShape.w), 0);
+  QCOMPARE(desk.events.switches, Switches({kMac, kWindows}));
+}
+
+void SplitDisplaySwitchTests::reloadSplitToWhole_whileOnMac_canLeaveAgain()
+{
+  Desk desk(Layout::Split);
+
+  desk.moveOnWindows(0, 540);
+  QCOMPARE(desk.events.switches, Switches({kMac}));
+  QCOMPARE(desk.mac->enters.back().first, kBuiltIn.x + kBuiltIn.w - 1);
+
+  desk.reload(Layout::Whole);
+
+  // the cursor crosses onto the external display and stays on the Mac
+  desk.moveOnMac(1, 0);
+  QCOMPARE(desk.events.switches, Switches({kMac}));
+  QCOMPARE(desk.mac->cursor.first, kExternal.x);
+
+  // the right edge of the whole Mac leads to Windows
+  desk.moveOnMac(kExternal.w, 0);
+  QCOMPARE(desk.events.switches, Switches({kMac, kWindows}));
+}
+
 QTEST_MAIN(SplitDisplaySwitchTests)

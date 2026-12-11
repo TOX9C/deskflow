@@ -228,6 +228,9 @@ bool Server::setConfig(const ServerConfig &config)
   // cut over
   processOptions();
 
+  // the layout may name the active computer's cells differently now
+  resolveActiveCell();
+
   // add ScrollLock as a hotkey to lock to the computer.  this was a
   // built-in feature in earlier releases and is now supported via
   // the user configurable hotkey mechanism.  if the user has already
