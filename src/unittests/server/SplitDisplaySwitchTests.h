@@ -25,6 +25,7 @@ private Q_SLOTS:
   void hotkeySwitch_cursorOnDisplayWithoutCell_entersDisplayWithCell();
   void hotkeySwitch_wholeComputerLayout_entersWholeComputer();
   void screensaverEnd_onClientWithoutDisplayList_canLeaveAgain();
+  void activeDisplayUnplugged_routesFromDisplayUnderCursor();
 
 private:
   Log m_log;

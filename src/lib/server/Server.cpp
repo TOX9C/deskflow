@@ -553,6 +553,19 @@ Server::Target Server::cellAt(BaseClientProxy *client, int32_t &x, int32_t &y) c
   return {client, router().displayAt(getName(client), x, y)};
 }
 
+void Server::resolveActiveCell()
+{
+  int32_t x = m_x;
+  int32_t y = m_y;
+  m_activeDisplay = cellAt(m_active, x, y).display;
+  if (x != m_x || y != m_y) {
+    LOG_DEBUG("moved the cursor onto display %d of \"%s\"", *m_activeDisplay, getName(m_active).c_str());
+    m_x = x;
+    m_y = y;
+    m_active->mouseMove(x, y);
+  }
+}
+
 deskflow::DisplayRect Server::cursorBounds(const Target &target) const
 {
   return deskflow::server::cursorBounds(geometryOf(target.client), target.display);
@@ -1014,10 +1027,12 @@ void Server::handleShapeChanged(BaseClientProxy *client)
   client->getCursorPos(x, y);
   client->setJumpCursorPos(x, y);
 
-  // update the mouse coordinates
+  // update the mouse coordinates.  displays may have come or gone, and
+  // display numbers follow the arrangement, so find the active cell again.
   if (client == m_active) {
     m_x = x;
     m_y = y;
+    resolveActiveCell();
   }
 
   // handle resolution change to primary computer

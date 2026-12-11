@@ -6,6 +6,8 @@
 
 #include "server/ClientProxy1_9.h"
 
+#include "base/Event.h"
+#include "base/IEventQueue.h"
 #include "base/Log.h"
 #include "deskflow/ProtocolTypes.h"
 #include "deskflow/ProtocolUtil.h"
@@ -15,7 +17,8 @@
 ClientProxy1_9::ClientProxy1_9(
     const std::string &name, deskflow::IStream *adoptedStream, Server *server, IEventQueue *events
 )
-    : ClientProxy1_8(name, adoptedStream, server, events)
+    : ClientProxy1_8(name, adoptedStream, server, events),
+      m_events(events)
 {
 }
 
@@ -45,7 +48,12 @@ bool ClientProxy1_9::recvDisplays()
     return true;
   }
 
+  if (*displays == m_displays) {
+    return true;
+  }
+
   m_displays = std::move(*displays);
+  m_events->addEvent(Event(EventTypes::ComputerShapeChanged, getEventTarget()));
   LOG_DEBUG("received %zu displays from \"%s\"", m_displays.size(), getName().c_str());
   for (std::size_t i = 0; i < m_displays.size(); ++i) {
     const auto &display = m_displays[i];

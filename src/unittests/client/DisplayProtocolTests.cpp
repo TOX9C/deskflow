@@ -170,8 +170,10 @@ public:
     return false;
   }
 
-  void addEvent(Event &&) override
+  void addEvent(Event &&event) override
   {
+    added.push_back(event.getType());
+    Event::deleteData(event);
   }
 
   EventQueueTimer *newTimer(double, void *) override
@@ -196,6 +198,8 @@ public:
   {
     return this;
   }
+
+  std::vector<EventTypes> added;
 
 private:
   std::map<std::pair<EventTypes, void *>, EventHandler> m_handlers;
@@ -278,6 +282,22 @@ void DisplayProtocolTests::noDisplayList_serverReportsNone()
   server.receive(infoMessage());
 
   QVERIFY(server.proxy.getDisplays().empty());
+}
+
+void DisplayProtocolTests::newDisplayList_serverAnnouncesShapeChange()
+{
+  ServerSide server;
+  server.receive(infoMessage() + displaysMessage(kMacDisplays));
+
+  // a display is unplugged, and the list arrives after the shape
+  server.events.added.clear();
+  server.receive(displaysMessage({kMacDisplays[0]}));
+  QCOMPARE(server.events.added, std::vector<EventTypes>({EventTypes::ComputerShapeChanged}));
+
+  // the same list again changes nothing
+  server.events.added.clear();
+  server.receive(displaysMessage({kMacDisplays[0]}));
+  QVERIFY(server.events.added.empty());
 }
 
 void DisplayProtocolTests::invalidDisplayList_serverKeepsConnectionAndPreviousList()

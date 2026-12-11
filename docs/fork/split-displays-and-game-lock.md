@@ -54,6 +54,8 @@ A switch that crosses no edge, such as a hotkey or the end of the screen saver, 
 3. The display with a cell that is nearest the cursor. The cursor moves onto that display.
 4. The first display cell, when the client reported none of the displays that have a cell. Its bounds are the whole computer.
 
+Display numbers follow the arrangement, so plugging or unplugging a display can renumber them. When the shape or display list of the active client changes, the server finds the active cell again from the cursor the same way.
+
 ### Config file
 
 The links section creates a cell such as `MacBook-Air#2` the first time it names it. The base computer, `MacBook-Air`, must be a known computer, and the display cell starts with its options. The client still connects as `MacBook-Air`.
@@ -64,7 +66,7 @@ Before this change, `#` started a comment anywhere in a line, so `MacBook-Air#2`
 
 1. The client sends a new message, `DDSP`, after `DINF`. `DDSP` carries the list of display rectangles. Its format is `DDSP%4I`: x, y, width and height of each display, as signed 32-bit values.
 2. The client also sends `DDSP` when macOS reports a display change through `CGDisplayRegisterReconfigurationCallback`.
-3. A new `ClientProxy1_9` handles `DDSP`. This follows the existing pattern of one proxy class per protocol minor version.
+3. A new `ClientProxy1_9` handles `DDSP`. This follows the existing pattern of one proxy class per protocol minor version. When a list differs from the last one, it raises `ComputerShapeChanged`, as `DINF` does, because `DDSP` can arrive after the server has handled `DINF`.
 4. The protocol minor version goes from 8 to 9. An upstream Deskflow server or client at 1.8 does not get the message.
 
 A client that never sends `DDSP` behaves as it does today when the layout uses its plain name. When the layout uses only display cells, a switch that crosses no edge enters the first display cell. A layout name with `#n` that points at a missing display falls back to the whole computer and logs a warning each time the cursor enters it. The cell keeps its links, so the cursor can still return.

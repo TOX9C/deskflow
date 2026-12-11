@@ -625,4 +625,22 @@ void SplitDisplaySwitchTests::screensaverEnd_onClientWithoutDisplayList_canLeave
   QCOMPARE(desk.events.switches, Switches({kMac, kWindows, kMac, kWindows}));
 }
 
+void SplitDisplaySwitchTests::activeDisplayUnplugged_routesFromDisplayUnderCursor()
+{
+  Desk desk(Layout::Split);
+
+  desk.moveOnWindows(1919, 540);
+  QCOMPARE(desk.events.switches, Switches({kMac}));
+
+  // the external display is unplugged and macOS moves the cursor onto the built-in one
+  desk.mac->displays = {kBuiltIn};
+  desk.mac->shape = kBuiltIn;
+  desk.mac->cursor = {kBuiltIn.w - 1, 450};
+  desk.macShapeChanged();
+
+  // the right edge of the built-in display leads to Windows
+  desk.moveOnMac(1, 0);
+  QCOMPARE(desk.events.switches, Switches({kMac, kWindows}));
+}
+
 QTEST_MAIN(SplitDisplaySwitchTests)

@@ -26,4 +26,5 @@ private:
   bool recvDisplays();
 
   std::vector<deskflow::DisplayRect> m_displays;
+  IEventQueue *m_events;
 };

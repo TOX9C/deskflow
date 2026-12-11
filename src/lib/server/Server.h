@@ -242,6 +242,10 @@ private:
   // when it lies outside it.  see DisplayRouter::displayAt.
   Target cellAt(BaseClientProxy *, int32_t &x, int32_t &y) const;
 
+  // finds the active cell again from the cursor, after the layout or the
+  // displays of the active client change
+  void resolveActiveCell();
+
   // the rectangle that bounds the cursor on the target, and on the active target
   deskflow::DisplayRect cursorBounds(const Target &) const;
   deskflow::DisplayRect activeBounds() const;

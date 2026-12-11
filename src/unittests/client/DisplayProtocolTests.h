@@ -19,6 +19,7 @@ private Q_SLOTS:
   void sendDisplays_wireFormat();
   void sendDisplays_serverReceivesList();
   void noDisplayList_serverReportsNone();
+  void newDisplayList_serverAnnouncesShapeChange();
   void invalidDisplayList_serverKeepsConnectionAndPreviousList();
   void displayEndPastInt32_serverKeepsConnectionAndPreviousList_data();
   void displayEndPastInt32_serverKeepsConnectionAndPreviousList();
