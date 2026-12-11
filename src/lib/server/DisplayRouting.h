@@ -62,6 +62,18 @@ public:
   std::optional<Region> region(const std::string &cell) const;
 
   /*!
+  The display of \p computer whose layout cell holds the cursor at \p x, \p y,
+  or nothing for the whole computer. That is the display under the cursor
+  when the layout has a cell for it. Otherwise it is the whole computer when
+  the layout links the computer's own name, or else the nearest display
+  that has a cell, and \p x, \p y move onto that display. When the computer
+  reported none of the displays that have a cell, it is the first of them,
+  which spans the whole computer. A layout with no display cells for the
+  computer always gets the whole computer.
+  */
+  std::optional<uint8_t> displayAt(const std::string &computer, int32_t &x, int32_t &y) const;
+
+  /*!
   The first connected region beyond side \p dir of \p src, skipping cells
   whose computer is not connected. Maps the coordinate of \p x or \p y that
   runs along the edge onto that region.

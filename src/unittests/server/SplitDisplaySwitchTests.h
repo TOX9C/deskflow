@@ -20,6 +20,11 @@ private Q_SLOTS:
   void initTestCase();
   void delayedSwitch_entersTheDisplayItWaitedFor();
   void failedLeave_keepsRoutingFromTheServer();
+  void hotkeySwitch_toClientWithoutDisplayList_canLeaveAgain();
+  void hotkeySwitch_savedPositionOffEveryDisplay_entersNearestDisplay();
+  void hotkeySwitch_cursorOnDisplayWithoutCell_entersDisplayWithCell();
+  void hotkeySwitch_wholeComputerLayout_entersWholeComputer();
+  void screensaverEnd_onClientWithoutDisplayList_canLeaveAgain();
 
 private:
   Log m_log;

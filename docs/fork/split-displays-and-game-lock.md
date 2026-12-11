@@ -47,7 +47,12 @@ The server keeps one more piece of state next to `m_active`. That state is the a
 
 The neighbor walk that used to live in `Server` is now `DisplayRouter` in `src/lib/server/DisplayRouting.h`. It works on layout cell names and rectangles only, so unit tests drive it without a running server.
 
-A switch that crosses no edge, such as a hotkey or the end of the screen saver, enters the display under the cursor when the layout has a cell for that display.
+A switch that crosses no edge, such as a hotkey or the end of the screen saver, must land on a cell that exists in the layout. Otherwise the cursor has no edge to leave by. `DisplayRouter::displayAt` picks the cell in this order:
+
+1. The display under the cursor, when the layout has a cell for it.
+2. The whole computer, when the layout links the computer's own name or has no display cell for it.
+3. The display with a cell that is nearest the cursor. The cursor moves onto that display.
+4. The first display cell, when the client reported none of the displays that have a cell. Its bounds are the whole computer.
 
 ### Config file
 
@@ -62,7 +67,7 @@ Before this change, `#` started a comment anywhere in a line, so `MacBook-Air#2`
 3. A new `ClientProxy1_9` handles `DDSP`. This follows the existing pattern of one proxy class per protocol minor version.
 4. The protocol minor version goes from 8 to 9. An upstream Deskflow server or client at 1.8 does not get the message.
 
-A client that never sends `DDSP` behaves as it does today. A layout name with `#n` that points at a missing display falls back to the whole computer and logs a warning each time the cursor enters it. The cell keeps its links, so the cursor can still return.
+A client that never sends `DDSP` behaves as it does today when the layout uses its plain name. When the layout uses only display cells, a switch that crosses no edge enters the first display cell. A layout name with `#n` that points at a missing display falls back to the whole computer and logs a warning each time the cursor enters it. The cell keeps its links, so the cursor can still return.
 
 ### Layout editor
 

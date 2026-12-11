@@ -11,7 +11,12 @@
 #include "server/Config.h"
 #include "server/DisplayTarget.h"
 
+#include <algorithm>
+#include <array>
 #include <cassert>
+#include <iterator>
+#include <tuple>
+#include <utility>
 
 namespace deskflow::server {
 
@@ -32,6 +37,41 @@ int32_t crossingStart(const DisplayRect &bounds, Direction dir)
 int32_t crossingSize(const DisplayRect &bounds, Direction dir)
 {
   return isHorizontal(dir) ? bounds.w : bounds.h;
+}
+
+//! The displays of \p computer that the layout has a cell for, in order.
+std::vector<uint8_t> displayCells(const Config &config, const std::string &computer)
+{
+  std::vector<uint8_t> displays;
+  for (const auto &cell : config) {
+    if (const auto target = DisplayTarget::parse(cell); target.display && target.computer == computer) {
+      displays.push_back(*target.display);
+    }
+  }
+  std::ranges::sort(displays);
+  return displays;
+}
+
+bool isLinked(const Config &config, const std::string &cell)
+{
+  using enum Direction;
+  return std::ranges::any_of(std::array{Left, Right, Top, Bottom}, [&](Direction dir) {
+    return config.hasNeighbor(cell, dir);
+  });
+}
+
+//! The point of \p bounds nearest to \p x, \p y.
+std::pair<int32_t, int32_t> nearestPoint(const DisplayRect &bounds, int32_t x, int32_t y)
+{
+  return {std::clamp(x, bounds.x, bounds.x + bounds.w - 1), std::clamp(y, bounds.y, bounds.y + bounds.h - 1)};
+}
+
+int64_t distanceSquared(const DisplayRect &bounds, int32_t x, int32_t y)
+{
+  const auto [nx, ny] = nearestPoint(bounds, x, y);
+  const int64_t dx = int64_t{nx} - x;
+  const int64_t dy = int64_t{ny} - y;
+  return dx * dx + dy * dy;
 }
 
 } // namespace
@@ -77,6 +117,38 @@ std::optional<Region> DisplayRouter::region(const std::string &cell) const
     return std::nullopt;
   }
   return Region{cell, cursorBounds(*computer, target.display)};
+}
+
+std::optional<uint8_t> DisplayRouter::displayAt(const std::string &computer, int32_t &x, int32_t &y) const
+{
+  const auto cells = displayCells(m_config, computer);
+  if (cells.empty()) {
+    return std::nullopt;
+  }
+
+  const auto geometry = m_lookup(computer);
+  const auto displays = geometry ? geometry->displays : std::vector<DisplayRect>{};
+  std::vector<uint8_t> reported;
+  std::ranges::copy_if(cells, std::back_inserter(reported), [&displays](uint8_t display) {
+    return display <= displays.size();
+  });
+  const auto rect = [&displays](uint8_t display) { return displays[display - 1]; };
+
+  if (const auto under = std::ranges::find_if(reported, [&](uint8_t d) { return rect(d).contains(x, y); });
+      under != reported.end()) {
+    return *under;
+  }
+  if (isLinked(m_config, computer)) {
+    return std::nullopt;
+  }
+  if (reported.empty()) {
+    // the bounds of a display the computer did not report are the whole computer
+    return cells.front();
+  }
+
+  const auto nearest = std::ranges::min(reported, {}, [&](uint8_t d) { return distanceSquared(rect(d), x, y); });
+  std::tie(x, y) = nearestPoint(rect(nearest), x, y);
+  return nearest;
 }
 
 std::optional<Region> DisplayRouter::neighbor(const Region &src, Direction dir, int32_t &x, int32_t &y) const

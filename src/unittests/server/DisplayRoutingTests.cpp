@@ -209,6 +209,31 @@ void DisplayRoutingTests::wholeComputerCell_routesAsBefore()
   QCOMPARE(y, static_cast<int32_t>((540.5f / 1080.0f) * 1440.0f) + kMacShape.y);
 }
 
+void DisplayRoutingTests::displayAt_linkedWholeComputer_keepsCursorOffDisplayCells()
+{
+  // [ MacBook-Air ] [ Windows-PC ] [ MacBook-Air#2 ]: the left edge of
+  // Windows enters the whole Mac, the right edge the external display only
+  DeskLayout desk;
+  desk.config = Config(nullptr);
+  desk.config.addComputer(kWindows);
+  desk.config.addComputer(kMac);
+  desk.config.addDisplayCell(kMac, 2);
+  desk.config.connect(kWindows, Direction::Left, 0.0f, 1.0f, kMac, 0.0f, 1.0f);
+  desk.config.connect(kMac, Direction::Right, 0.0f, 1.0f, kWindows, 0.0f, 1.0f);
+  desk.config.connect(kWindows, Direction::Right, 0.0f, 1.0f, "MacBook-Air#2", 0.0f, 1.0f);
+  desk.config.connect("MacBook-Air#2", Direction::Left, 0.0f, 1.0f, kWindows, 0.0f, 1.0f);
+
+  int32_t x = 100;
+  int32_t y = 100;
+  QCOMPARE(desk.router().displayAt(kMac, x, y), std::nullopt);
+  QCOMPARE(x, 100);
+  QCOMPARE(y, 100);
+
+  x = 2000;
+  QCOMPARE(desk.router().displayAt(kMac, x, y), std::optional<uint8_t>(2));
+  QCOMPARE(x, 2000);
+}
+
 void DisplayRoutingTests::disconnectedComputer_hasNoNeighbor()
 {
   DeskLayout desk;

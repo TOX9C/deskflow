@@ -390,7 +390,9 @@ enum class Layout
   //! [ MacBook-Air#1 ] [ Windows-PC ] [ MacBook-Air#2 ]
   Split,
   //! [ MacBook-Air ] [ Windows-PC ]
-  Whole
+  Whole,
+  //! [ Windows-PC ] [ MacBook-Air#2 ], with no cell for the built-in display
+  ExternalOnly
 };
 
 void writeLayout(Config &config, Layout layout, int switchDelayMs)
@@ -407,6 +409,10 @@ void writeLayout(Config &config, Layout layout, int switchDelayMs)
     config.connect(kWindows, Left, 0.0f, 1.0f, "MacBook-Air#1", 0.0f, 1.0f);
     config.connect(kWindows, Right, 0.0f, 1.0f, "MacBook-Air#2", 0.0f, 1.0f);
     config.connect("MacBook-Air#1", Right, 0.0f, 1.0f, kWindows, 0.0f, 1.0f);
+    config.connect("MacBook-Air#2", Left, 0.0f, 1.0f, kWindows, 0.0f, 1.0f);
+  } else if (layout == Layout::ExternalOnly) {
+    config.addDisplayCell(kMac, 2);
+    config.connect(kWindows, Right, 0.0f, 1.0f, "MacBook-Air#2", 0.0f, 1.0f);
     config.connect("MacBook-Air#2", Left, 0.0f, 1.0f, kWindows, 0.0f, 1.0f);
   } else {
     config.connect(kWindows, Left, 0.0f, 1.0f, kMac, 0.0f, 1.0f);
@@ -543,6 +549,80 @@ void SplitDisplaySwitchTests::failedLeave_keepsRoutingFromTheServer()
   desk.moveOnWindows(0, 540);
   QCOMPARE(desk.events.switches, Switches({kMac}));
   QCOMPARE(desk.mac->enters.back().first, kBuiltIn.x + kBuiltIn.w - 1);
+}
+
+void SplitDisplaySwitchTests::hotkeySwitch_toClientWithoutDisplayList_canLeaveAgain()
+{
+  // a 1.8 client never reports its displays
+  Desk desk(Layout::Split, {});
+
+  desk.hotkeySwitchToMac();
+  QCOMPARE(desk.events.switches, Switches({kMac}));
+
+  // the first display cell stands for the whole Mac, and its right edge leads to Windows
+  desk.moveOnMac(kMacShape.w, 0);
+  QCOMPARE(desk.events.switches, Switches({kMac, kWindows}));
+}
+
+void SplitDisplaySwitchTests::hotkeySwitch_savedPositionOffEveryDisplay_entersNearestDisplay()
+{
+  Desk desk(Layout::Split);
+
+  // below the built-in display, where a display was before it was unplugged
+  desk.mac->setJumpCursorPos(100, 1100);
+  desk.hotkeySwitchToMac();
+  QCOMPARE(desk.events.switches, Switches({kMac}));
+  QCOMPARE(desk.mac->enters.back(), Point(100, kBuiltIn.h - 1));
+
+  desk.moveOnMac(kBuiltIn.w - 100, 0);
+  QCOMPARE(desk.events.switches, Switches({kMac, kWindows}));
+}
+
+void SplitDisplaySwitchTests::hotkeySwitch_cursorOnDisplayWithoutCell_entersDisplayWithCell()
+{
+  Desk desk(Layout::ExternalOnly);
+
+  // the saved position is on the built-in display, which has no cell
+  desk.mac->setJumpCursorPos(100, 100);
+  desk.hotkeySwitchToMac();
+  QCOMPARE(desk.events.switches, Switches({kMac}));
+  QCOMPARE(desk.mac->enters.back(), Point(kExternal.x, 100));
+
+  // the left edge of the external display leads back to Windows
+  desk.moveOnMac(-1, 0);
+  QCOMPARE(desk.events.switches, Switches({kMac, kWindows}));
+}
+
+void SplitDisplaySwitchTests::hotkeySwitch_wholeComputerLayout_entersWholeComputer()
+{
+  Desk desk(Layout::Whole);
+
+  desk.mac->setJumpCursorPos(100, 100);
+  desk.hotkeySwitchToMac();
+  QCOMPARE(desk.events.switches, Switches({kMac}));
+
+  // crossing from the built-in display to the external one stays on the Mac
+  desk.moveOnMac(2000, 0);
+  QCOMPARE(desk.events.switches, Switches({kMac}));
+
+  desk.moveOnMac(kMacShape.w, 0);
+  QCOMPARE(desk.events.switches, Switches({kMac, kWindows}));
+}
+
+void SplitDisplaySwitchTests::screensaverEnd_onClientWithoutDisplayList_canLeaveAgain()
+{
+  Desk desk(Layout::Split, {});
+
+  desk.moveOnWindows(0, 540);
+  QCOMPARE(desk.events.switches, Switches({kMac}));
+
+  desk.screensaver(true);
+  desk.screensaver(false);
+  QCOMPARE(desk.events.switches, Switches({kMac, kWindows, kMac}));
+
+  // back at the right edge of the first display cell, which leads to Windows
+  desk.moveOnMac(1, 0);
+  QCOMPARE(desk.events.switches, Switches({kMac, kWindows, kMac, kWindows}));
 }
 
 QTEST_MAIN(SplitDisplaySwitchTests)

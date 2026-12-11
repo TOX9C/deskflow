@@ -237,9 +237,10 @@ private:
   // jump to computer
   void jumpToComputer(BaseClientProxy *);
 
-  // the target a switch that crosses no edge enters: the display under
-  // x,y when the layout has a cell for it, otherwise the whole client.
-  Target entryTarget(BaseClientProxy *, int32_t x, int32_t y) const;
+  // the layout cell that holds the cursor at x,y on the client, by the
+  // current layout and display list.  moves x,y onto that cell's display
+  // when it lies outside it.  see DisplayRouter::displayAt.
+  Target cellAt(BaseClientProxy *, int32_t &x, int32_t &y) const;
 
   // the rectangle that bounds the cursor on the target, and on the active target
   deskflow::DisplayRect cursorBounds(const Target &) const;

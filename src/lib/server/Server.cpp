@@ -544,19 +544,13 @@ void Server::jumpToComputer(BaseClientProxy *newComputer)
   int32_t y;
   newComputer->getJumpCursorPos(x, y);
 
-  switchComputer(entryTarget(newComputer, x, y), x, y, false);
+  const auto target = cellAt(newComputer, x, y);
+  switchComputer(target, x, y, false);
 }
 
-Server::Target Server::entryTarget(BaseClientProxy *client, int32_t x, int32_t y) const
+Server::Target Server::cellAt(BaseClientProxy *client, int32_t &x, int32_t &y) const
 {
-  const auto displays = client->getDisplays();
-  for (std::size_t i = 0; i < displays.size(); ++i) {
-    const Target target{client, static_cast<uint8_t>(i + 1)};
-    if (displays[i].contains(x, y) && m_config->isComputer(regionOf(target).cell)) {
-      return target;
-    }
-  }
-  return {client, std::nullopt};
+  return {client, router().displayAt(getName(client), x, y)};
 }
 
 deskflow::DisplayRect Server::cursorBounds(const Target &target) const
@@ -1393,7 +1387,8 @@ void Server::onScreensaver(bool activated)
       }
 
       // jump
-      switchComputer(entryTarget(computer, m_xSaver, m_ySaver), m_xSaver, m_ySaver, false);
+      const auto target = cellAt(computer, m_xSaver, m_ySaver);
+      switchComputer(target, m_xSaver, m_ySaver, false);
     }
 
     // reset state
