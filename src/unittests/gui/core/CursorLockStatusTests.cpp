@@ -22,14 +22,25 @@ std::optional<CursorLockStatus> locked(const QString &reason)
   return CursorLockStatus{true, reason};
 }
 
-QString writeLog(const QTemporaryDir &dir, const QByteArray &text)
+QString writeLog(const QTemporaryDir &dir, const QByteArray &text, const QString &name = QStringLiteral("core.log"))
 {
-  const auto path = dir.filePath(QStringLiteral("core.log"));
+  const auto path = dir.filePath(name);
   QFile file(path);
   if (!file.open(QIODevice::WriteOnly) || file.write(text) != text.size()) {
     qFatal("can't write the test log");
   }
   return path;
+}
+
+//! \p head followed by keep alive lines up to about \p size bytes
+QByteArray withFiller(const QByteArray &head, qint64 size)
+{
+  const QByteArray other = "[2026-12-11T05:31:00.456] DEBUG: keep alive\n";
+  auto text = head;
+  while (text.size() < size) {
+    text += other;
+  }
+  return text;
 }
 
 } // namespace
@@ -116,16 +127,54 @@ void CursorLockStatusTests::logWithoutLockLine_readsNothing()
   QCOMPARE(lastCursorLockInLog(path), std::nullopt);
 }
 
-void CursorLockStatusTests::lockLineFarFromEnd_readsNothing()
+void CursorLockStatusTests::lockLineFarFromEnd_readsLock()
 {
-  // only the end of the log is read, so a long log costs no more than a short one
+  // the server logs its lock state once when it starts, which can be most of a log file back
   QTemporaryDir dir;
-  QByteArray text = "[2026-12-11T05:31:00.123] INFO: cursor locked to current computer (manual)\n";
-  const QByteArray other = "[2026-12-11T05:31:00.456] DEBUG: keep alive\n";
-  while (text.size() < 1024 * 1024) {
-    text += other;
-  }
-  QCOMPARE(lastCursorLockInLog(writeLog(dir, text)), std::nullopt);
+  const auto text = withFiller(
+      "[2026-12-11T05:30:00.123] INFO: starting core\n"
+      "[2026-12-11T05:31:00.123] INFO: cursor locked to current computer (manual)\n",
+      1000 * 1000
+  );
+  QCOMPARE(lastCursorLockInLog(writeLog(dir, text)), locked("manual"));
+}
+
+void CursorLockStatusTests::lockLineInRotatedLog_readsLock()
+{
+  // the daemon renames a full log to <log>.1 and goes on in a new file
+  QTemporaryDir dir;
+  writeLog(
+      dir,
+      withFiller(
+          "[2026-12-11T05:30:00.123] INFO: starting core\n"
+          "[2026-12-11T05:31:00.123] INFO: cursor locked to current computer (game: valorant.exe)\n",
+          1000 * 1000
+      ),
+      QStringLiteral("core.log.1")
+  );
+  const auto path = writeLog(dir, withFiller({}, 1000));
+  QCOMPARE(lastCursorLockInLog(path), locked("game: valorant.exe"));
+}
+
+void CursorLockStatusTests::rotatedLogOfEarlierRun_readsNothing()
+{
+  QTemporaryDir dir;
+  writeLog(
+      dir, "[2026-12-11T05:31:00.123] INFO: cursor locked to current computer (manual)\n", QStringLiteral("core.log.1")
+  );
+  const auto path = writeLog(dir, withFiller("[2026-12-11T05:40:00.123] INFO: starting core\n", 1000));
+  QCOMPARE(lastCursorLockInLog(path), std::nullopt);
+}
+
+void CursorLockStatusTests::logLongerThanWindow_ignoresRotatedLog()
+{
+  // the run may have started in the part of the log that is not read, so the rotated log may be from an earlier run
+  QTemporaryDir dir;
+  writeLog(
+      dir, "[2026-12-11T05:31:00.123] INFO: cursor locked to current computer (manual)\n", QStringLiteral("core.log.1")
+  );
+  const auto path = writeLog(dir, withFiller({}, kCursorLockLogWindow + 1000));
+  QCOMPARE(lastCursorLockInLog(path), std::nullopt);
 }
 
 void CursorLockStatusTests::lockLineStartingWindow_readsLock()

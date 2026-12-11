@@ -11,6 +11,7 @@
 #include <QRegularExpression>
 
 #include <algorithm>
+#include <utility>
 
 namespace deskflow::gui {
 
@@ -36,11 +37,14 @@ bool isCoreStartLine(const QString &line)
   return start.match(line).hasMatch();
 }
 
-std::optional<CursorLockStatus> lastCursorLockInLog(const QString &logPath)
+namespace {
+
+//! The complete lines in the last kCursorLockLogWindow bytes of the file at \p path, and whether they are all of it
+std::pair<QStringList, bool> readLogEnd(const QString &path)
 {
-  QFile log(logPath);
+  QFile log(path);
   if (!log.open(QIODevice::ReadOnly)) {
-    return std::nullopt;
+    return {{}, true};
   }
   const auto start = std::max<qint64>(0, log.size() - kCursorLockLogWindow);
   // reading from the byte before the window keeps its first line when that line starts the window
@@ -49,14 +53,26 @@ std::optional<CursorLockStatus> lastCursorLockInLog(const QString &logPath)
   if (start > 0) {
     text.remove(0, text.indexOf('\n') + 1);
   }
-  const auto lines = QString::fromUtf8(text).split(QLatin1Char('\n'));
+  return {QString::fromUtf8(text).split(QLatin1Char('\n')), start == 0};
+}
 
-  for (auto line = lines.crbegin(); line != lines.crend(); ++line) {
-    if (auto lock = parseCursorLockLine(*line); lock.has_value()) {
-      return lock;
+} // namespace
+
+std::optional<CursorLockStatus> lastCursorLockInLog(const QString &logPath)
+{
+  // a full log is renamed to <log>.1, so a run that started before that goes on from the end of <log>.1
+  for (const auto &path : {logPath, logPath + QStringLiteral(".1")}) {
+    const auto [lines, whole] = readLogEnd(path);
+    for (auto line = lines.crbegin(); line != lines.crend(); ++line) {
+      if (auto lock = parseCursorLockLine(*line); lock.has_value()) {
+        return lock;
+      }
+      if (isCoreStartLine(*line)) {
+        return std::nullopt; // the lines before are from an earlier run
+      }
     }
-    if (isCoreStartLine(*line)) {
-      return std::nullopt; // the lines before are from an earlier run
+    if (!whole) {
+      return std::nullopt; // the run may have started in the part not read
     }
   }
   return std::nullopt;

@@ -23,7 +23,10 @@ private Q_SLOTS:
   void logEndingLocked_readsLock();
   void logEndingUnlocked_readsUnlocked();
   void logWithoutLockLine_readsNothing();
-  void lockLineFarFromEnd_readsNothing();
+  void lockLineFarFromEnd_readsLock();
+  void lockLineInRotatedLog_readsLock();
+  void rotatedLogOfEarlierRun_readsNothing();
+  void logLongerThanWindow_ignoresRotatedLog();
   void lockLineStartingWindow_readsLock();
   void missingLog_readsNothing();
   void coreStartLine_beginsRun();

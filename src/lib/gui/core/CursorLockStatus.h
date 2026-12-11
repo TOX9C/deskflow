@@ -30,11 +30,13 @@ std::optional<CursorLockStatus> parseCursorLockLine(const QString &line);
 //! Whether \p line is the line a core process logs when it starts, which begins a new run in the log
 bool isCoreStartLine(const QString &line);
 
-//! How much of the end of a log file lastCursorLockInLog reads
-inline constexpr qint64 kCursorLockLogWindow = 64 * 1024;
+//! How much of the end of a log file lastCursorLockInLog reads at most; the daemon rotates its log at 1 MiB,
+//! so this is all of any log file it writes
+inline constexpr qint64 kCursorLockLogWindow = 2 * 1024 * 1024;
 
-//! The lock state that the last lock line near the end of the log file at \p logPath announces,
-//! or none when that part of the file has no lock line after the last core start line
+//! The lock state that the last lock line of the current run announces in the log file at \p logPath,
+//! or in \p logPath.1 when the run started before the log was rotated; none when the run logged no lock line
+//! or started in a part of the log that is not read
 std::optional<CursorLockStatus> lastCursorLockInLog(const QString &logPath);
 
 //! The lock state of the core that logs to \p logPath, as far as its log tells: none unless the core is a server
