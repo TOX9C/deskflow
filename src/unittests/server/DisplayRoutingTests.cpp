@@ -13,6 +13,7 @@
 
 #include <QTest>
 
+#include <limits>
 #include <map>
 #include <sstream>
 
@@ -232,6 +233,21 @@ void DisplayRoutingTests::displayAt_linkedWholeComputer_keepsCursorOffDisplayCel
   x = 2000;
   QCOMPARE(desk.router().displayAt(kMac, x, y), std::optional<uint8_t>(2));
   QCOMPARE(x, 2000);
+}
+
+void DisplayRoutingTests::displayAt_extremeDisplayCoordinates_picksNearestDisplay()
+{
+  // the far display's squared distance exceeds int64, so a wrapped sum would
+  // make it look nearest
+  DeskLayout desk;
+  const int32_t min = std::numeric_limits<int32_t>::min();
+  desk.connected[kMac].displays = {{min, min, 1, 1}, {0, 0, 1, 1}};
+
+  int32_t x = 32766;
+  int32_t y = 32766;
+  QCOMPARE(desk.router().displayAt(kMac, x, y), std::optional<uint8_t>(2));
+  QCOMPARE(x, 0);
+  QCOMPARE(y, 0);
 }
 
 void DisplayRoutingTests::disconnectedComputer_hasNoNeighbor()

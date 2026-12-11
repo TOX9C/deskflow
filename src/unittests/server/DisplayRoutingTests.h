@@ -26,6 +26,7 @@ private Q_SLOTS:
   void noDisplayList_usesWholeComputer();
   void wholeComputerCell_routesAsBefore();
   void displayAt_linkedWholeComputer_keepsCursorOffDisplayCells();
+  void displayAt_extremeDisplayCoordinates_picksNearestDisplay();
   void disconnectedComputer_hasNoNeighbor();
   void displayTarget_parsesCellNames_data();
   void displayTarget_parsesCellNames();

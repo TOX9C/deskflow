@@ -66,11 +66,12 @@ std::pair<int32_t, int32_t> nearestPoint(const DisplayRect &bounds, int32_t x, i
   return {std::clamp(x, bounds.x, bounds.x + bounds.w - 1), std::clamp(y, bounds.y, bounds.y + bounds.h - 1)};
 }
 
-int64_t distanceSquared(const DisplayRect &bounds, int32_t x, int32_t y)
+// in double: the squared distance between two int32 points can exceed int64
+double distanceSquared(const DisplayRect &bounds, int32_t x, int32_t y)
 {
   const auto [nx, ny] = nearestPoint(bounds, x, y);
-  const int64_t dx = int64_t{nx} - x;
-  const int64_t dy = int64_t{ny} - y;
+  const auto dx = static_cast<double>(nx) - x;
+  const auto dy = static_cast<double>(ny) - y;
   return dx * dx + dy * dy;
 }
 
