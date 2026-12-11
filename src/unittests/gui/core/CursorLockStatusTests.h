@@ -24,5 +24,6 @@ private Q_SLOTS:
   void logEndingUnlocked_readsUnlocked();
   void logWithoutLockLine_readsNothing();
   void lockLineFarFromEnd_readsNothing();
+  void lockLineStartingWindow_readsLock();
   void missingLog_readsNothing();
 };

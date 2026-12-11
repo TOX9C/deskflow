@@ -24,6 +24,9 @@ struct CursorLockStatus
 //! The lock state that a core log line announces, or none when the line is about something else
 std::optional<CursorLockStatus> parseCursorLockLine(const QString &line);
 
+//! How much of the end of a log file lastCursorLockInLog reads
+inline constexpr qint64 kCursorLockLogWindow = 64 * 1024;
+
 //! The lock state that the last lock line near the end of the log file at \p logPath announces,
 //! or none when that part of the file has no lock line
 std::optional<CursorLockStatus> lastCursorLockInLog(const QString &logPath);

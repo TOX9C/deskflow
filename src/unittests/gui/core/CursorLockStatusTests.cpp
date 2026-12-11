@@ -127,6 +127,19 @@ void CursorLockStatusTests::lockLineFarFromEnd_readsNothing()
   QCOMPARE(lastCursorLockInLog(writeLog(dir, text)), std::nullopt);
 }
 
+void CursorLockStatusTests::lockLineStartingWindow_readsLock()
+{
+  // the part of the log that is read can begin exactly where the lock line begins
+  QTemporaryDir dir;
+  const QByteArray other = "[2026-12-11T05:31:00.456] DEBUG: keep alive\n";
+  QByteArray window = "[2026-12-11T05:31:00.123] INFO: cursor locked to current computer (manual)\n";
+  while (window.size() + other.size() <= kCursorLockLogWindow) {
+    window += other;
+  }
+  window += QByteArray(kCursorLockLogWindow - window.size() - 1, 'x') + '\n';
+  QCOMPARE(lastCursorLockInLog(writeLog(dir, other + window)), locked("manual"));
+}
+
 void CursorLockStatusTests::missingLog_readsNothing()
 {
   QTemporaryDir dir;

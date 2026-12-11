@@ -31,19 +31,18 @@ std::optional<CursorLockStatus> parseCursorLockLine(const QString &line)
 
 std::optional<CursorLockStatus> lastCursorLockInLog(const QString &logPath)
 {
-  // enough for the last few hundred lines of an INFO log
-  constexpr qint64 kTailBytes = 64 * 1024;
-
   QFile log(logPath);
   if (!log.open(QIODevice::ReadOnly)) {
     return std::nullopt;
   }
-  const auto start = std::max<qint64>(0, log.size() - kTailBytes);
-  log.seek(start);
-  auto lines = QString::fromUtf8(log.readAll()).split(QLatin1Char('\n'));
+  const auto start = std::max<qint64>(0, log.size() - kCursorLockLogWindow);
+  // reading from the byte before the window keeps its first line when that line starts the window
+  log.seek(std::max<qint64>(0, start - 1));
+  auto text = log.readAll();
   if (start > 0) {
-    lines.removeFirst(); // the end of a line that began before the tail
+    text.remove(0, text.indexOf('\n') + 1);
   }
+  const auto lines = QString::fromUtf8(text).split(QLatin1Char('\n'));
 
   for (auto line = lines.crbegin(); line != lines.crend(); ++line) {
     if (auto lock = parseCursorLockLine(*line); lock.has_value()) {
