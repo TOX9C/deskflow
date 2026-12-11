@@ -1,0 +1,532 @@
+/*
+ * Deskflow -- mouse and keyboard sharing utility
+ * SPDX-FileCopyrightText: (C) 2026 Deskflow Developers
+ * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
+ */
+
+#include "SplitDisplaySwitchTests.h"
+
+#include "../deskflow/MockKeyState.h"
+#include "base/Event.h"
+#include "base/IEventQueue.h"
+#include "deskflow/Computer.h"
+#include "deskflow/Displays.h"
+#include "deskflow/OptionTypes.h"
+#include "deskflow/PlatformComputer.h"
+#include "server/BaseClientProxy.h"
+#include "server/Config.h"
+#include "server/PrimaryClient.h"
+#include "server/Server.h"
+
+#include <QTest>
+
+#include <map>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+using deskflow::DisplayRect;
+using deskflow::server::Config;
+
+namespace {
+
+using Point = std::pair<int32_t, int32_t>;
+
+const std::string kWindows = "Windows-PC";
+const std::string kMac = "MacBook-Air";
+
+// [ MacBook built-in ] [ Windows ] [ Mac external ]
+const DisplayRect kWindowsShape{0, 0, 1920, 1080};
+const DisplayRect kBuiltIn{0, 0, 1440, 900};
+const DisplayRect kExternal{1440, -180, 2560, 1440};
+const DisplayRect kMacShape{0, -180, 4000, 1440};
+
+//! Keeps handlers so a test can deliver events, and records the switches the server announces.
+class DeskEventQueue : public IEventQueue
+{
+public:
+  bool dispatchEvent(const Event &event) override
+  {
+    const auto handler = m_handlers.find({event.getType(), event.getTarget()});
+    if (handler == m_handlers.end()) {
+      return false;
+    }
+    handler->second(event);
+    return true;
+  }
+
+  void addHandler(EventTypes type, void *target, const EventHandler &handler) override
+  {
+    m_handlers[{type, target}] = handler;
+  }
+
+  void removeHandler(EventTypes type, void *target) override
+  {
+    m_handlers.erase({type, target});
+  }
+
+  void removeHandlers(void *target) override
+  {
+    std::erase_if(m_handlers, [target](const auto &entry) { return entry.first.second == target; });
+  }
+
+  int loop() override
+  {
+    return 0;
+  }
+
+  void adoptBuffer(IEventQueueBuffer *) override
+  {
+  }
+
+  bool getEvent(Event &, double) override
+  {
+    return false;
+  }
+
+  void addEvent(Event &&event) override
+  {
+    if (event.getType() == EventTypes::ServerComputerSwitched) {
+      switches.push_back(static_cast<Server::SwitchToComputerInfo *>(event.getDataObject())->m_computer);
+    }
+    Event::deleteData(event);
+  }
+
+  EventQueueTimer *newTimer(double, void *) override
+  {
+    return timer();
+  }
+
+  EventQueueTimer *newOneShotTimer(double, void *) override
+  {
+    return timer();
+  }
+
+  void deleteTimer(EventQueueTimer *) override
+  {
+    timerPending = false;
+  }
+
+  void waitForReady() const override
+  {
+  }
+
+  void *getSystemTarget() override
+  {
+    return this;
+  }
+
+  std::vector<std::string> switches;
+  bool timerPending = false;
+
+private:
+  EventQueueTimer *timer()
+  {
+    timerPending = true;
+    // the server only compares the timer with null
+    return reinterpret_cast<EventQueueTimer *>(&m_timerToken);
+  }
+
+  std::map<std::pair<EventTypes, void *>, EventHandler> m_handlers;
+  int m_timerToken = 0;
+};
+
+//! The Windows computer that runs the server.
+class FakeWindows : public PlatformComputer
+{
+public:
+  explicit FakeWindows(IEventQueue *events) : PlatformComputer(events), m_keyState(*events)
+  {
+  }
+
+  bool canLeaveNow = true;
+  std::vector<Point> warps;
+
+  void *getEventTarget() const override
+  {
+    return const_cast<FakeWindows *>(this);
+  }
+  bool getClipboard(ClipboardID, IClipboard *) const override
+  {
+    return false;
+  }
+  void getShape(int32_t &x, int32_t &y, int32_t &w, int32_t &h) const override
+  {
+    x = kWindowsShape.x;
+    y = kWindowsShape.y;
+    w = kWindowsShape.w;
+    h = kWindowsShape.h;
+  }
+  void getCursorPos(int32_t &x, int32_t &y) const override
+  {
+    getCursorCenter(x, y);
+  }
+  void reconfigure(uint32_t) override
+  {
+  }
+  uint32_t activeSides() override
+  {
+    return 0;
+  }
+  void warpCursor(int32_t x, int32_t y) override
+  {
+    warps.emplace_back(x, y);
+  }
+  uint32_t registerHotKey(KeyID, KeyModifierMask) override
+  {
+    return 1;
+  }
+  void unregisterHotKey(uint32_t) override
+  {
+  }
+  void fakeInputBegin() override
+  {
+  }
+  void fakeInputEnd() override
+  {
+  }
+  int32_t getJumpZoneSize() const override
+  {
+    return 1;
+  }
+  bool isAnyMouseButtonDown(uint32_t &) const override
+  {
+    return false;
+  }
+  void getCursorCenter(int32_t &x, int32_t &y) const override
+  {
+    x = kWindowsShape.w / 2;
+    y = kWindowsShape.h / 2;
+  }
+  void fakeMouseButton(ButtonID, bool) override
+  {
+  }
+  void fakeMouseMove(int32_t, int32_t) override
+  {
+  }
+  void fakeMouseRelativeMove(int32_t, int32_t) const override
+  {
+  }
+  void fakeMouseWheel(ScrollDelta) const override
+  {
+  }
+  void enable() override
+  {
+  }
+  void disable() override
+  {
+  }
+  void enter() override
+  {
+  }
+  bool canLeave() override
+  {
+    return canLeaveNow;
+  }
+  void leave() override
+  {
+  }
+  bool setClipboard(ClipboardID, const IClipboard *) override
+  {
+    return true;
+  }
+  void checkClipboards() override
+  {
+  }
+  void openScreensaver(bool) override
+  {
+  }
+  void closeScreensaver() override
+  {
+  }
+  void screensaver(bool) override
+  {
+  }
+  void resetOptions() override
+  {
+  }
+  void setOptions(const OptionsList &) override
+  {
+  }
+  void setSequenceNumber(uint32_t) override
+  {
+  }
+  bool isPrimary() const override
+  {
+    return true;
+  }
+  std::string getSecureInputApp() const override
+  {
+    return {};
+  }
+
+protected:
+  void updateButtons() override
+  {
+  }
+  IKeyState *getKeyState() const override
+  {
+    return const_cast<MockKeyState *>(&m_keyState);
+  }
+  void handleSystemEvent(const Event &) override
+  {
+  }
+
+private:
+  MockKeyState m_keyState;
+};
+
+//! The Mac, as the server sees it through its connection.
+class FakeMac : public BaseClientProxy
+{
+public:
+  FakeMac() : BaseClientProxy(kMac)
+  {
+  }
+
+  DisplayRect shape = kMacShape;
+  std::vector<DisplayRect> displays;
+  Point cursor;
+  std::vector<Point> enters;
+
+  std::vector<DisplayRect> getDisplays() const override
+  {
+    return displays;
+  }
+  void *getEventTarget() const override
+  {
+    return const_cast<FakeMac *>(this);
+  }
+  bool getClipboard(ClipboardID, IClipboard *) const override
+  {
+    return false;
+  }
+  void getShape(int32_t &x, int32_t &y, int32_t &w, int32_t &h) const override
+  {
+    x = shape.x;
+    y = shape.y;
+    w = shape.w;
+    h = shape.h;
+  }
+  void getCursorPos(int32_t &x, int32_t &y) const override
+  {
+    x = cursor.first;
+    y = cursor.second;
+  }
+  void enter(int32_t x, int32_t y, uint32_t, KeyModifierMask, bool) override
+  {
+    enters.emplace_back(x, y);
+    cursor = {x, y};
+  }
+  bool leave() override
+  {
+    return true;
+  }
+  void setClipboard(ClipboardID, const IClipboard *) override
+  {
+  }
+  void grabClipboard(ClipboardID) override
+  {
+  }
+  void setClipboardDirty(ClipboardID, bool) override
+  {
+  }
+  void keyDown(KeyID, KeyModifierMask, KeyButton, const std::string &) override
+  {
+  }
+  void keyRepeat(KeyID, KeyModifierMask, int32_t, KeyButton, const std::string &) override
+  {
+  }
+  void keyUp(KeyID, KeyModifierMask, KeyButton) override
+  {
+  }
+  void mouseDown(ButtonID) override
+  {
+  }
+  void mouseUp(ButtonID) override
+  {
+  }
+  void mouseMove(int32_t x, int32_t y) override
+  {
+    cursor = {x, y};
+  }
+  void mouseRelativeMove(int32_t, int32_t) override
+  {
+  }
+  void mouseWheel(int32_t, int32_t) override
+  {
+  }
+  void screensaver(bool) override
+  {
+  }
+  void resetOptions() override
+  {
+  }
+  void setOptions(const OptionsList &) override
+  {
+  }
+  void sendDragInfo(uint32_t, const char *, size_t) override
+  {
+  }
+  void fileChunkSending(uint8_t, char *, size_t) override
+  {
+  }
+  std::string getSecureInputApp() const override
+  {
+    return {};
+  }
+  void secureInputNotification(const std::string &) const override
+  {
+  }
+  deskflow::IStream *getStream() const override
+  {
+    return nullptr;
+  }
+};
+
+enum class Layout
+{
+  //! [ MacBook-Air#1 ] [ Windows-PC ] [ MacBook-Air#2 ]
+  Split,
+  //! [ MacBook-Air ] [ Windows-PC ]
+  Whole
+};
+
+void writeLayout(Config &config, Layout layout, int switchDelayMs)
+{
+  using enum Direction;
+  config.addComputer(kWindows);
+  config.addComputer(kMac);
+  if (switchDelayMs > 0) {
+    config.addOption("", kOptionComputerSwitchDelay, switchDelayMs);
+  }
+  if (layout == Layout::Split) {
+    config.addDisplayCell(kMac, 1);
+    config.addDisplayCell(kMac, 2);
+    config.connect(kWindows, Left, 0.0f, 1.0f, "MacBook-Air#1", 0.0f, 1.0f);
+    config.connect(kWindows, Right, 0.0f, 1.0f, "MacBook-Air#2", 0.0f, 1.0f);
+    config.connect("MacBook-Air#1", Right, 0.0f, 1.0f, kWindows, 0.0f, 1.0f);
+    config.connect("MacBook-Air#2", Left, 0.0f, 1.0f, kWindows, 0.0f, 1.0f);
+  } else {
+    config.connect(kWindows, Left, 0.0f, 1.0f, kMac, 0.0f, 1.0f);
+    config.connect(kMac, Right, 0.0f, 1.0f, kWindows, 0.0f, 1.0f);
+  }
+}
+
+//! A running server on Windows with the Mac connected.
+struct Desk
+{
+  DeskEventQueue events;
+  Config config{&events};
+  FakeWindows *windows = new FakeWindows(&events); // owned by computer
+  deskflow::Computer computer{windows, &events};
+  PrimaryClient primary{kWindows, &computer};
+  FakeMac *mac = new FakeMac; // owned by the server once adopted
+  std::unique_ptr<Server> server;
+
+  explicit Desk(Layout layout, std::vector<DisplayRect> macDisplays = {kBuiltIn, kExternal}, int switchDelayMs = 0)
+  {
+    writeLayout(config, layout, switchDelayMs);
+    server = std::make_unique<Server>(config, &primary, &computer, &events);
+    mac->displays = std::move(macDisplays);
+    server->adoptClient(mac);
+  }
+
+  ~Desk()
+  {
+    events.dispatchEvent(Event(EventTypes::ClientProxyDisconnected, mac->getEventTarget()));
+    server.reset();
+  }
+
+  Desk(const Desk &) = delete;
+  Desk &operator=(const Desk &) = delete;
+
+  //! Replaces the layout the way a config reload does: in place, then tells the server.
+  void reload(Layout layout)
+  {
+    Config fresh(&events);
+    writeLayout(fresh, layout, 0);
+    config = fresh;
+    QVERIFY(server->setConfig(config));
+  }
+
+  //! The mouse moves to x, y while the cursor is on Windows.
+  void moveOnWindows(int32_t x, int32_t y)
+  {
+    send(EventTypes::PrimaryComputerMotionOnPrimary, x, y);
+  }
+
+  //! The mouse moves by dx, dy while the cursor is on the Mac.
+  void moveOnMac(int32_t dx, int32_t dy)
+  {
+    send(EventTypes::PrimaryComputerMotionOnSecondary, dx, dy);
+  }
+
+  void finishSwitchDelay()
+  {
+    QVERIFY(events.timerPending);
+    events.dispatchEvent(Event(EventTypes::Timer, server.get()));
+  }
+
+  void hotkeySwitchToMac()
+  {
+    // the input filter sends the info as plain data and the server only reads it
+    Server::SwitchToComputerInfo info(kMac);
+    events.dispatchEvent(Event(
+        EventTypes::ServerSwitchToComputer, config.getInputFilter(), static_cast<void *>(&info),
+        Event::EventFlags::DontFreeData
+    ));
+  }
+
+  void screensaver(bool on)
+  {
+    const auto type = on ? EventTypes::PrimaryScreenSaverActivated : EventTypes::PrimaryScreenSaverDeactivated;
+    events.dispatchEvent(Event(type, primary.getEventTarget()));
+  }
+
+  //! The Mac reports a new shape, display list or cursor position.
+  void macShapeChanged()
+  {
+    events.dispatchEvent(Event(EventTypes::ComputerShapeChanged, mac->getEventTarget()));
+  }
+
+private:
+  void send(EventTypes type, int32_t x, int32_t y)
+  {
+    const Event event(type, primary.getEventTarget(), IPlatformComputer::MotionInfo::alloc(x, y));
+    events.dispatchEvent(event);
+    Event::deleteData(event);
+  }
+};
+
+using Switches = std::vector<std::string>;
+
+} // namespace
+
+void SplitDisplaySwitchTests::initTestCase()
+{
+  // keep the settings the server reads away from the user's own
+  QVERIFY(m_settingsDir.isValid());
+  qputenv("XDG_CONFIG_HOME", m_settingsDir.path().toUtf8());
+  qputenv("XDG_STATE_HOME", m_settingsDir.path().toUtf8());
+}
+
+void SplitDisplaySwitchTests::delayedSwitch_entersTheDisplayItWaitedFor()
+{
+  Desk desk(Layout::Split, {kBuiltIn, kExternal}, 250);
+
+  desk.moveOnWindows(1919, 540);
+  QVERIFY(desk.events.switches.empty());
+
+  desk.finishSwitchDelay();
+  QCOMPARE(desk.events.switches, Switches({kMac}));
+  QCOMPARE(desk.mac->enters.back().first, kExternal.x);
+
+  // the left edge of the external display leads back to Windows
+  desk.moveOnMac(-1, 0);
+  desk.finishSwitchDelay();
+  QCOMPARE(desk.events.switches, Switches({kMac, kWindows}));
+}
+
+QTEST_MAIN(SplitDisplaySwitchTests)

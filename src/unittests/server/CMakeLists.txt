@@ -44,3 +44,11 @@ create_test(
   SOURCE DisplayRoutingTests.cpp
   WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/src/lib/server"
 )
+
+create_test(
+  NAME SplitDisplaySwitchTests
+  DEPENDS server
+  LIBS base arch ${extra_libs}
+  SOURCE SplitDisplaySwitchTests.cpp
+  WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/src/lib/server"
+)

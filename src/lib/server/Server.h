@@ -230,8 +230,9 @@ private:
   // returns the jump zone of the client
   int32_t getJumpZoneSize(const BaseClientProxy *) const;
 
-  // change the active m_computer
-  void switchComputer(const Target &dst, int32_t x, int32_t y, bool forScreenSaver);
+  // change the active m_computer.  takes the target by value because a
+  // pending switch passes m_switchTarget, which this resets.
+  void switchComputer(Target dst, int32_t x, int32_t y, bool forScreenSaver);
 
   // jump to computer
   void jumpToComputer(BaseClientProxy *);

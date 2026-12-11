@@ -407,7 +407,7 @@ int32_t Server::getJumpZoneSize(const BaseClientProxy *client) const
   }
 }
 
-void Server::switchComputer(const Target &target, int32_t x, int32_t y, bool forScreensaver)
+void Server::switchComputer(Target target, int32_t x, int32_t y, bool forScreensaver)
 {
   BaseClientProxy *dst = target.client;
   assert(dst != nullptr);
