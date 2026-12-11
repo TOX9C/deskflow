@@ -20,6 +20,8 @@ private Q_SLOTS:
   void sendDisplays_serverReceivesList();
   void noDisplayList_serverReportsNone();
   void invalidDisplayList_serverKeepsConnectionAndPreviousList();
+  void displayEndPastInt32_serverKeepsConnectionAndPreviousList_data();
+  void displayEndPastInt32_serverKeepsConnectionAndPreviousList();
   void orderDisplays_leftToRightThenTopToBottom();
 
 private:

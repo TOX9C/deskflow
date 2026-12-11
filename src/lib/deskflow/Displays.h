@@ -38,7 +38,8 @@ std::vector<DisplayRect> orderDisplays(std::vector<DisplayRect> displays);
 //! The DDSP message body: x, y, w and h of each display in order.
 std::vector<uint32_t> encodeDisplays(const std::vector<DisplayRect> &displays);
 
-//! Parses a DDSP message body. Returns nothing if it is not a valid display list.
+//! Parses a DDSP message body. Returns nothing if it is not a valid display list:
+//! a display must have a size, and its right and bottom ends must fit in 32 bits.
 std::optional<std::vector<DisplayRect>> decodeDisplays(const std::vector<uint32_t> &values);
 
 } // namespace deskflow

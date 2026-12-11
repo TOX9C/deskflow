@@ -23,11 +23,14 @@
 #include <algorithm>
 #include <cstring>
 #include <functional>
+#include <limits>
 #include <map>
 #include <string>
 #include <vector>
 
 using deskflow::DisplayRect;
+
+Q_DECLARE_METATYPE(DisplayRect)
 
 namespace {
 
@@ -284,6 +287,27 @@ void DisplayProtocolTests::invalidDisplayList_serverKeepsConnectionAndPreviousLi
 
   // a display with no width is not a display
   server.receive(displaysMessage({{0, 0, 0, 900}}));
+
+  QVERIFY(!server.stream->closed());
+  QCOMPARE(server.proxy.getDisplays(), kMacDisplays);
+}
+
+void DisplayProtocolTests::displayEndPastInt32_serverKeepsConnectionAndPreviousList_data()
+{
+  constexpr auto kMax = std::numeric_limits<int32_t>::max();
+  QTest::addColumn<DisplayRect>("display");
+  QTest::newRow("right edge") << DisplayRect{kMax, 0, 2, 900};
+  QTest::newRow("bottom edge") << DisplayRect{0, kMax - 899, 1440, 900};
+}
+
+void DisplayProtocolTests::displayEndPastInt32_serverKeepsConnectionAndPreviousList()
+{
+  QFETCH(DisplayRect, display);
+  ServerSide server;
+  server.receive(infoMessage() + displaysMessage(kMacDisplays));
+
+  // x + w or y + h does not fit in 32 bits, so no point can be inside it
+  server.receive(displaysMessage({kMacDisplays[0], display}));
 
   QVERIFY(!server.stream->closed());
   QCOMPARE(server.proxy.getDisplays(), kMacDisplays);

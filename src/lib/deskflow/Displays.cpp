@@ -7,12 +7,14 @@
 #include "deskflow/Displays.h"
 
 #include <algorithm>
+#include <limits>
 #include <tuple>
 
 namespace deskflow {
 
 namespace {
 constexpr std::size_t kValuesPerDisplay = 4;
+constexpr auto kMax = std::numeric_limits<int32_t>::max();
 } // namespace
 
 std::vector<DisplayRect> orderDisplays(std::vector<DisplayRect> displays)
@@ -52,7 +54,7 @@ std::optional<std::vector<DisplayRect>> decodeDisplays(const std::vector<uint32_
         static_cast<int32_t>(values[i]), static_cast<int32_t>(values[i + 1]), static_cast<int32_t>(values[i + 2]),
         static_cast<int32_t>(values[i + 3])
     };
-    if (display.w <= 0 || display.h <= 0) {
+    if (display.w <= 0 || display.h <= 0 || display.x > kMax - display.w || display.y > kMax - display.h) {
       return std::nullopt;
     }
     displays.push_back(display);
