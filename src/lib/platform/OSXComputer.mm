@@ -242,6 +242,12 @@ void OSXComputer::getShape(int32_t &x, int32_t &y, int32_t &w, int32_t &h) const
   h = m_h;
 }
 
+std::vector<deskflow::DisplayRect> OSXComputer::getDisplays() const
+{
+  std::scoped_lock lock(m_displaysMutex);
+  return m_displays;
+}
+
 void OSXComputer::getCursorPos(int32_t &x, int32_t &y) const
 {
   CGEventRef event = CGEventCreate(nullptr);
@@ -1333,9 +1339,17 @@ bool OSXComputer::updateComputerShape()
 
   // get smallest rect enclosing all display rects
   CGRect totalBounds = CGRectZero;
+  std::vector<deskflow::DisplayRect> displayRects;
   for (CGDisplayCount i = 0; i < displayCount; ++i) {
     CGRect bounds = CGDisplayBounds(displays[i]);
     totalBounds = CGRectUnion(totalBounds, bounds);
+    displayRects.push_back(
+        {(int32_t)bounds.origin.x, (int32_t)bounds.origin.y, (int32_t)bounds.size.width, (int32_t)bounds.size.height}
+    );
+  }
+  {
+    std::scoped_lock lock(m_displaysMutex);
+    m_displays = deskflow::orderDisplays(std::move(displayRects));
   }
 
   // get shape of default computer

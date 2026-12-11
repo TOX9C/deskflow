@@ -43,6 +43,8 @@ add_library(${lib_name} STATIC ${PLATFORM_CODE}
   DeskflowException.cpp
   DeskflowException.h
   DisplayException.cpp
+  Displays.cpp
+  Displays.h
   DisplayException.h
   DisplayInvalidException.h
   IApp.h

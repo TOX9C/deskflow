@@ -22,6 +22,7 @@
 #include <bitset>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <thread>
 #include <vector>
 
@@ -58,6 +59,7 @@ public:
   void *getEventTarget() const override;
   bool getClipboard(ClipboardID id, IClipboard *) const override;
   void getShape(int32_t &x, int32_t &y, int32_t &width, int32_t &height) const override;
+  std::vector<deskflow::DisplayRect> getDisplays() const override;
   void getCursorPos(int32_t &x, int32_t &y) const override;
 
   // IPrimaryComputer overrides
@@ -232,6 +234,10 @@ private:
   int32_t m_x, m_y;
   int32_t m_w, m_h;
   int32_t m_xCenter, m_yCenter;
+
+  // the display reconfiguration callback writes the list while the event loop reads it
+  mutable std::mutex m_displaysMutex;
+  std::vector<deskflow::DisplayRect> m_displays;
 
   // mouse state
   mutable int32_t m_xCursor, m_yCursor;

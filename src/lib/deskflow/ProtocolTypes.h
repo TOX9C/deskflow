@@ -45,7 +45,7 @@ static const int16_t kProtocolMajorVersion = 1;
  * @note When incrementing the minor version, the Deskflow application version should also increment
  * @since Protocol version 1.0
  */
-static const int16_t kProtocolMinorVersion = 8;
+static const int16_t kProtocolMinorVersion = 9;
 
 /**
  * @brief Default TCP port for Deskflow connections
@@ -1161,6 +1161,26 @@ extern const char *const kMsgDSecureInputNotification;
  * @since Protocol version 1.8
  */
 extern const char *const kMsgDLanguageSynchronisation;
+
+/**
+ * @brief Display list
+ *
+ * **Format**: `DDSP%4I`
+ * **Direction**: Secondary → Primary
+ * **Parameters**:
+ * - `$1`: Four values per display, in order: x, y, width and height, as signed 32-bit integers
+ *
+ * Lists the displays of the secondary computer in its own coordinates, ordered
+ * left to right, then top to bottom. The primary uses the list to route the
+ * cursor to one display when the layout names a cell like `computer#2`.
+ *
+ * The secondary sends it after each kMsgDInfo. A secondary that never sends it
+ * is treated as one rectangle.
+ *
+ * @see kMsgDInfo
+ * @since Protocol version 1.9
+ */
+extern const char *const kMsgDDisplays;
 
 /** @} */ // end of protocol_system group
 

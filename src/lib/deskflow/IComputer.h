@@ -9,6 +9,9 @@
 #pragma once
 
 #include "deskflow/ClipboardTypes.h"
+#include "deskflow/Displays.h"
+
+#include <vector>
 
 class IClipboard;
 
@@ -49,6 +52,16 @@ public:
   \c y and the size of the computer in \c width and \c height.
   */
   virtual void getShape(int32_t &x, int32_t &y, int32_t &width, int32_t &height) const = 0;
+
+  //! Get displays
+  /*!
+  Return the displays inside the computer shape, ordered left to right,
+  then top to bottom. Empty when the computer does not report them.
+  */
+  virtual std::vector<deskflow::DisplayRect> getDisplays() const
+  {
+    return {};
+  }
 
   //! Get cursor position
   /*!
