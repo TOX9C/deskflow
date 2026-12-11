@@ -7,6 +7,7 @@
 
 #include "ComputerList.h"
 
+#include <algorithm>
 #include <array>
 
 namespace {
@@ -100,6 +101,31 @@ void ComputerList::addComputerToFirstEmpty(const Computer &newComputer)
     if (computer.isNull()) {
       computer = newComputer;
       break;
+    }
+  }
+}
+
+const Computer *ComputerList::findComputer(const QString &name, const Computer *except) const
+{
+  const auto it = std::ranges::find_if(*this, [&name, except](const Computer &computer) {
+    return &computer != except && !computer.isNull() && computer.name() == name;
+  });
+  return it == end() ? nullptr : &*it;
+}
+
+bool ComputerList::hasTile(const QString &name, int display, const Computer *except) const
+{
+  return std::ranges::any_of(*this, [&name, display, except](const Computer &computer) {
+    return &computer != except && !computer.isNull() && !computer.isServer() && computer.name() == name &&
+           computer.display() == display;
+  });
+}
+
+void ComputerList::shareComputerSettings(const Computer &source)
+{
+  for (auto &computer : *this) {
+    if (&computer != &source && !computer.isNull() && computer.name() == source.name()) {
+      computer.shareSettingsOf(source);
     }
   }
 }

@@ -41,7 +41,8 @@ ActionDialog::ActionDialog(QWidget *parent, const ServerConfig &config, Hotkey &
   ui->comboTriggerOn->setCurrentIndex(m_action.activeOnRelease());
 
   for (const Computer &computer : config.computers()) {
-    if (computer.isNull())
+    // a computer with one tile per display is still one computer
+    if (computer.isNull() || !ui->listComputers->findItems(computer.name(), Qt::MatchExactly).isEmpty())
       continue;
     auto *newListItem = new QListWidgetItem(computer.name());
     newListItem->setCheckState(Qt::Checked);

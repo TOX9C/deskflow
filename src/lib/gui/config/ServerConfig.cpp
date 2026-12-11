@@ -161,11 +161,11 @@ QTextStream &operator<<(QTextStream &outStream, const ServerConfig &config)
 
   for (int i = 0; const auto &computer : config.computers()) {
     if (!computer.isNull()) {
-      outStream << "\t" << computer.name() << ":\n";
+      outStream << "\t" << computer.cellName() << ":\n";
       for (const auto &neighbour : std::as_const(neighbourDirs)) {
         int idx = config.adjacentComputerIndex(i, neighbour.x, neighbour.y);
         if (idx != -1 && !config.computers()[idx].isNull())
-          outStream << "\t\t" << neighbour.name << " = " << config.computers()[idx].name() << Qt::endl;
+          outStream << "\t\t" << neighbour.name << " = " << config.computers()[idx].cellName() << Qt::endl;
       }
     }
     i++;

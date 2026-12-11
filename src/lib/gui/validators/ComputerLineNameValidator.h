@@ -8,6 +8,9 @@
 
 #include "LineEditValidator.h"
 
+#include <functional>
+
+class Computer;
 class ComputerList;
 
 namespace validators {
@@ -17,8 +20,10 @@ class ComputerLineNameValidator : public LineEditValidator
 {
   Q_OBJECT
 public:
-  explicit ComputerLineNameValidator(
-      QLineEdit *lineEdit = nullptr, ValidationError *error = nullptr, const ComputerList *pComputers = nullptr
+  //! \p display gives the display the edited tile \p pEdited stands for, as the name is typed
+  ComputerLineNameValidator(
+      QLineEdit *lineEdit, ValidationError *error, const ComputerList *pComputers, const Computer *pEdited,
+      std::function<int()> display
   );
 };
 

@@ -24,9 +24,7 @@ class ComputerSettingsDialog : public QDialog
   Q_OBJECT
 
 public:
-  explicit ComputerSettingsDialog(
-      QWidget *parent, Computer *computer = nullptr, const ComputerList *computers = nullptr
-  );
+  explicit ComputerSettingsDialog(QWidget *parent, Computer *computer = nullptr, ComputerList *computers = nullptr);
   ~ComputerSettingsDialog() override;
 
 public Q_SLOTS:
@@ -37,8 +35,14 @@ private Q_SLOTS:
   void removeAlias() const;
   void checkNewAliasName(const QString &text);
   void aliasSelected();
+  void nameChanged(const QString &name);
 
 private:
+  // shows the settings that all tiles of the computer share
+  void showComputerSettings(const Computer &computer);
+  void revalidateName() const;
+
   std::unique_ptr<Ui::ComputerSettingsDialog> ui;
   Computer *m_computer;
+  ComputerList *m_computers;
 };

@@ -21,7 +21,8 @@
 namespace validators {
 
 ComputerLineNameValidator::ComputerLineNameValidator(
-    QLineEdit *lineEdit, ValidationError *error, const ComputerList *pComputers
+    QLineEdit *lineEdit, ValidationError *error, const ComputerList *pComputers, const Computer *pEdited,
+    std::function<int()> display
 )
     : LineEditValidator(lineEdit, error)
 {
@@ -30,7 +31,7 @@ ComputerLineNameValidator::ComputerLineNameValidator(
   addValidator(std::make_unique<ComputerNameValidator>(tr("Contains invalid characters or is too long")));
   addValidator(
       std::make_unique<ComputerDuplicationsValidator>(
-          tr("A computer with this name already exists"), lineEdit ? lineEdit->text() : "", pComputers
+          tr("A tile for this computer and display already exists"), pComputers, pEdited, std::move(display)
       )
   );
 }

@@ -179,6 +179,14 @@ p, li { white-space: pre-wrap; }
     </message>
 </context>
 <context>
+    <name>Computer</name>
+    <message>
+        <source>%1
+Display %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>ComputerSettingsDialog</name>
     <message>
         <source>Computer settings</source>
@@ -313,6 +321,14 @@ p, li { white-space: pre-wrap; }
         <translation type="unfinished">삭제(&amp;R)</translation>
     </message>
     <message>
+        <source>Whole computer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Display %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Computer name is empty</source>
         <translation type="unfinished">컴퓨터 이름이 비어 있습니다.</translation>
     </message>
@@ -327,6 +343,14 @@ p, li { white-space: pre-wrap; }
     <message>
         <source>The computer name cannot be the same as an alias. Please either remove the alias or change the computer name.</source>
         <translation type="unfinished">컴퓨터 이름은 별칭과 같을 수 없습니다. 별칭을 제거하거나 컴퓨터 이름을 변경하십시오.</translation>
+    </message>
+    <message>
+        <source>&amp;Display</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The display of this computer the tile stands for. Display 1 is the leftmost display in the computer&apos;s display arrangement, then left to right and top to bottom.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -1433,8 +1457,12 @@ Enabling this setting will disable the server config GUI.</source>
         <translation type="unfinished">유효하지 않은 문자가 포함되어 있거나 너무 깁니다</translation>
     </message>
     <message>
+        <source>A tile for this computer and display already exists</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>A computer with this name already exists</source>
-        <translation type="unfinished">동명의 컴퓨터가 이미 존재합니다</translation>
+        <translation type="obsolete">동명의 컴퓨터가 이미 존재합니다</translation>
     </message>
 </context>
 </TS>

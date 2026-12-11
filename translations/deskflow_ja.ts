@@ -179,6 +179,14 @@ p, li { white-space: pre-wrap; }
     </message>
 </context>
 <context>
+    <name>Computer</name>
+    <message>
+        <source>%1
+Display %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>ComputerSettingsDialog</name>
     <message>
         <source>Computer settings</source>
@@ -313,6 +321,14 @@ p, li { white-space: pre-wrap; }
         <translation type="unfinished">削除(&amp;R)</translation>
     </message>
     <message>
+        <source>Whole computer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Display %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Computer name is empty</source>
         <translation type="unfinished">コンピューター名が空です</translation>
     </message>
@@ -327,6 +343,14 @@ p, li { white-space: pre-wrap; }
     <message>
         <source>The computer name cannot be the same as an alias. Please either remove the alias or change the computer name.</source>
         <translation type="unfinished">コンピューター名をエイリアスと同じにすることはできません。エイリアスを削除するか、コンピューター名を変更してください。</translation>
+    </message>
+    <message>
+        <source>&amp;Display</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The display of this computer the tile stands for. Display 1 is the leftmost display in the computer&apos;s display arrangement, then left to right and top to bottom.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -1435,8 +1459,12 @@ Enabling this setting will disable the server config GUI.</source>
         <translation type="unfinished">無効な文字が含まれているか長すぎます</translation>
     </message>
     <message>
+        <source>A tile for this computer and display already exists</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>A computer with this name already exists</source>
-        <translation type="unfinished">この名前のコンピューターはすでに存在します</translation>
+        <translation type="obsolete">この名前のコンピューターはすでに存在します</translation>
     </message>
 </context>
 </TS>

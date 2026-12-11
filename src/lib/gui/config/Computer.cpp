@@ -10,6 +10,8 @@
 #include "config/ComputerConfig.h"
 #include <common/Settings.h>
 
+#include <QCoreApplication>
+
 using enum KeyboardModifier;
 using enum ComputerConfig::SwitchCorner;
 using enum ComputerConfig::Fix;
@@ -23,6 +25,7 @@ void Computer::loadSettings(QSettingsProxy &settings)
 {
   const auto name = settings.value("name").toString();
   setName(name);
+  m_display = settings.value("display", kWholeComputer).toInt();
 
   if (name.isEmpty())
     return;
@@ -57,6 +60,7 @@ void Computer::saveSettings(QSettingsProxy &settings) const
 {
   const auto computerName = name();
   settings.setValue("name", computerName);
+  settings.setValue("display", m_display);
 
   if (computerName.isEmpty())
     return;
@@ -107,6 +111,25 @@ void Computer::saveSettings(QSettingsProxy &settings) const
   );
 }
 
+QString Computer::cellName() const
+{
+  return m_display == kWholeComputer ? name() : QStringLiteral("%1#%2").arg(name()).arg(m_display);
+}
+
+QString Computer::label() const
+{
+  return m_display == kWholeComputer
+             ? name()
+             : QCoreApplication::translate("Computer", "%1\nDisplay %2").arg(name()).arg(m_display);
+}
+
+void Computer::shareSettingsOf(const Computer &other)
+{
+  const auto display = m_display;
+  *this = other;
+  m_display = display;
+}
+
 QString Computer::screensSection() const
 {
   return QStringLiteral("\t%1:\n").arg(name());
@@ -116,5 +139,6 @@ bool Computer::operator==(const Computer &computer) const
 {
   return m_Name == computer.m_Name && m_Aliases == computer.m_Aliases && m_Modifiers == computer.m_Modifiers &&
          m_SwitchCorners == computer.m_SwitchCorners && m_SwitchCornerSize == computer.m_SwitchCornerSize &&
-         m_Fixes == computer.m_Fixes && m_Swapped == computer.m_Swapped && m_isServer == computer.m_isServer;
+         m_Fixes == computer.m_Fixes && m_Swapped == computer.m_Swapped && m_isServer == computer.m_isServer &&
+         m_display == computer.m_display;
 }

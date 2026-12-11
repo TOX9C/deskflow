@@ -32,13 +32,13 @@ class Computer : public ComputerConfig
   friend QDataStream &operator<<(QDataStream &outStream, const Computer &computer)
   {
     return outStream << computer.name() << computer.switchCornerSize() << computer.aliases() << computer.modifiers()
-                     << computer.switchCorners() << computer.fixes() << computer.isServer();
+                     << computer.switchCorners() << computer.fixes() << computer.isServer() << computer.display();
   }
 
   friend QDataStream &operator>>(QDataStream &inStream, Computer &computer)
   {
     return inStream >> computer.m_Name >> computer.m_SwitchCornerSize >> computer.m_Aliases >> computer.m_Modifiers >>
-           computer.m_SwitchCorners >> computer.m_Fixes >> computer.m_isServer;
+           computer.m_SwitchCorners >> computer.m_Fixes >> computer.m_isServer >> computer.m_display;
   }
 
 public:
@@ -61,6 +61,27 @@ public:
   {
     return m_Name.isEmpty();
   }
+
+  //! The display of the computer this tile stands for, from 1, or kWholeComputer
+  [[nodiscard]] int display() const
+  {
+    return m_display;
+  }
+  void setDisplay(int display)
+  {
+    m_display = display;
+  }
+
+  //! The name of this tile in the server config: the computer name, plus "#n" for display n
+  [[nodiscard]] QString cellName() const;
+
+  //! A label for the tile, naming the display when the tile stands for one
+  [[nodiscard]] QString label() const;
+
+  //! Takes the settings of \p other, which all tiles of one computer share, keeping this tile's display
+  void shareSettingsOf(const Computer &other);
+
+  static constexpr int kWholeComputer = 0;
   [[nodiscard]] int modifier(int m) const
   {
     return m_Modifiers[m] == static_cast<int>(KeyboardModifier::DefaultMod) ? m : m_Modifiers[m];
@@ -166,4 +187,5 @@ private:
   QList<bool> m_Fixes{false, false, false, false};
   bool m_Swapped = false;
   bool m_isServer = false;
+  int m_display = kWholeComputer;
 };

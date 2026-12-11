@@ -35,6 +35,22 @@ public:
   void addComputerToFirstEmpty(const Computer &newComputer);
 
   /**
+   * @brief Returns the first tile of computer \p name, other than \p except, or nullptr
+   */
+  const Computer *findComputer(const QString &name, const Computer *except = nullptr) const;
+
+  /**
+   * @brief Returns true if a client tile other than \p except stands for display \p display of \p name.
+   * Two tiles may share a computer name when their displays differ.
+   */
+  bool hasTile(const QString &name, int display, const Computer *except = nullptr) const;
+
+  /**
+   * @brief Gives every other tile of the computer of \p source its settings, which the tiles of one computer share
+   */
+  void shareComputerSettings(const Computer &source);
+
+  /**
    * @brief Returns true if computers are equal
    * @param sc
    */

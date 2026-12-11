@@ -179,6 +179,14 @@ p, li { white-space: pre-wrap; }
     </message>
 </context>
 <context>
+    <name>Computer</name>
+    <message>
+        <source>%1
+Display %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>ComputerSettingsDialog</name>
     <message>
         <source>Computer settings</source>
@@ -313,6 +321,14 @@ p, li { white-space: pre-wrap; }
         <translation type="unfinished">&amp;Rimuovi</translation>
     </message>
     <message>
+        <source>Whole computer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Display %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Computer name is empty</source>
         <translation type="unfinished">Il nome del computer è vuoto.</translation>
     </message>
@@ -327,6 +343,14 @@ p, li { white-space: pre-wrap; }
     <message>
         <source>The computer name cannot be the same as an alias. Please either remove the alias or change the computer name.</source>
         <translation type="unfinished">Il nome del computer non può coincidere con un alias. Rimuovere l&apos;alias o modificare il nome del computer.</translation>
+    </message>
+    <message>
+        <source>&amp;Display</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The display of this computer the tile stands for. Display 1 is the leftmost display in the computer&apos;s display arrangement, then left to right and top to bottom.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -1434,8 +1458,12 @@ L&apos;abilitazione di questa impostazione disabiliterà l&apos;interfaccia graf
         <translation type="unfinished">Contiene caratteri non validi o è troppo lungo</translation>
     </message>
     <message>
+        <source>A tile for this computer and display already exists</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>A computer with this name already exists</source>
-        <translation type="unfinished">Esiste già un computer con questo nome</translation>
+        <translation type="obsolete">Esiste già un computer con questo nome</translation>
     </message>
 </context>
 </TS>

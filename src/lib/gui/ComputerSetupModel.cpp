@@ -56,10 +56,10 @@ QVariant ComputerSetupModel::data(const QModelIndex &index, int role) const
     return QString(tr("<center>Computer: <b>%1</b></center>"
                       "<br>Double click to edit settings"
                       "<br>Drag computer to the trashcan to remove it"))
-        .arg(computer(index).name());
+        .arg(computer(index).cellName());
 
   case Qt::DisplayRole:
-    return computer(index).name();
+    return computer(index).label();
 
   default:
     break;

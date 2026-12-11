@@ -10,29 +10,19 @@
 namespace validators {
 
 ComputerDuplicationsValidator::ComputerDuplicationsValidator(
-    const QString &message, const QString &defaultName, const ComputerList *pComputers
+    const QString &message, const ComputerList *pComputers, const Computer *pEdited, std::function<int()> display
 )
     : IStringValidator(message),
-      m_defaultName(defaultName),
-      m_pComputerList(pComputers)
+      m_pComputerList(pComputers),
+      m_pEdited(pEdited),
+      m_display(std::move(display))
 {
   // do nothing
 }
 
 bool ComputerDuplicationsValidator::validate(const QString &input) const
 {
-  bool result = true;
-
-  if (m_pComputerList) {
-    for (const auto &computer : (*m_pComputerList)) {
-      if (!computer.isNull() && !computer.isServer() && input != m_defaultName && input == computer.name()) {
-        result = false;
-        break;
-      }
-    }
-  }
-
-  return result;
+  return m_pComputerList == nullptr || !m_pComputerList->hasTile(input, m_display(), m_pEdited);
 }
 
 } // namespace validators

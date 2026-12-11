@@ -9,6 +9,7 @@
 #include "ui_ComputerSettingsDialog.h"
 
 #include "gui/config/Computer.h"
+#include "gui/config/ComputerList.h"
 #include "validators/AliasValidator.h"
 #include "validators/ComputerLineNameValidator.h"
 #include "validators/ValidationError.h"
@@ -20,49 +21,45 @@
 using enum ComputerConfig::SwitchCorner;
 using enum ComputerConfig::Fix;
 
+namespace {
+// macOS and Windows number displays from 1; a desk rarely has more than this
+constexpr int kDisplayChoices = 8;
+} // namespace
+
 ComputerSettingsDialog::~ComputerSettingsDialog() = default;
 
-ComputerSettingsDialog::ComputerSettingsDialog(QWidget *parent, Computer *computer, const ComputerList *computers)
+ComputerSettingsDialog::ComputerSettingsDialog(QWidget *parent, Computer *computer, ComputerList *computers)
     : QDialog(parent, Qt::WindowTitleHint | Qt::WindowSystemMenuHint),
       ui{std::make_unique<Ui::ComputerSettingsDialog>()},
-      m_computer(computer)
+      m_computer(computer),
+      m_computers(computers)
 {
 
   ui->setupUi(this);
   ui->buttonBox->button(QDialogButtonBox::Cancel)->setFocus();
 
+  ui->comboDisplay->addItem(tr("Whole computer"), Computer::kWholeComputer);
+  for (int display = 1; display <= kDisplayChoices; ++display) {
+    ui->comboDisplay->addItem(tr("Display %1").arg(display), display);
+  }
+  ui->comboDisplay->setCurrentIndex(ui->comboDisplay->findData(m_computer->display()));
+  // the server routes to displays of its clients only
+  ui->comboDisplay->setEnabled(!m_computer->isServer());
+
   ui->lineNameEdit->setText(m_computer->name());
 
   const auto valNameError = new validators::ValidationError(this, ui->lblNameError);
-  const auto valName = new validators::ComputerLineNameValidator(ui->lineNameEdit, valNameError, computers);
+  const auto valName =
+      new validators::ComputerLineNameValidator(ui->lineNameEdit, valNameError, computers, computer, [this] {
+        return ui->comboDisplay->currentData().toInt();
+      });
   ui->lineNameEdit->setValidator(valName);
 
   const auto valAliasError = new validators::ValidationError(this, ui->lblAliasError);
   const auto valAlias = new validators::AliasValidator(ui->lineAddAlias, valAliasError);
   ui->lineAddAlias->setValidator(valAlias);
 
-  for (int i = 0; i < m_computer->aliases().count(); i++)
-    new QListWidgetItem(m_computer->aliases()[i], ui->listAliases);
-
-  ui->comboShift->setCurrentIndex(m_computer->modifier(static_cast<int>(KeyboardModifier::Shift)));
-  ui->comboCtrl->setCurrentIndex(m_computer->modifier(static_cast<int>(KeyboardModifier::Ctrl)));
-  ui->comboAlt->setCurrentIndex(m_computer->modifier(static_cast<int>(KeyboardModifier::Alt)));
-  ui->comboMeta->setCurrentIndex(m_computer->modifier(static_cast<int>(KeyboardModifier::Meta)));
-  ui->comboSuper->setCurrentIndex(m_computer->modifier(static_cast<int>(KeyboardModifier::Super)));
-  ui->comboAltGr->setCurrentIndex(m_computer->modifier(static_cast<int>(KeyboardModifier::AltGr)));
-
-  ui->chkDeadTopLeft->setChecked(m_computer->switchCorner(static_cast<int>(TopLeft)));
-  ui->chkDeadTopRight->setChecked(m_computer->switchCorner(static_cast<int>(TopRight)));
-  ui->chkDeadBottomLeft->setChecked(m_computer->switchCorner(static_cast<int>(BottomLeft)));
-  ui->chkDeadBottomRight->setChecked(m_computer->switchCorner(static_cast<int>(BottomRight)));
-  ui->sbSwitchCornerSize->setValue(m_computer->switchCornerSize());
-
-  ui->chkWeakX11Focus->setChecked(Settings::value(Settings::Computer::WeakX11Focus.arg(m_computer->name())).toBool());
-
-  ui->chkFixCapsLock->setChecked(m_computer->fix(CapsLock));
-  ui->chkFixNumLock->setChecked(m_computer->fix(NumLock));
-  ui->chkFixScrollLock->setChecked(m_computer->fix(ScrollLock));
-  ui->chkFixXTest->setChecked(m_computer->fix(XTest));
+  showComputerSettings(*m_computer);
 
   connect(ui->buttonBox, &QDialogButtonBox::accepted, this, &ComputerSettingsDialog::accept);
   connect(ui->buttonBox, &QDialogButtonBox::rejected, this, &ComputerSettingsDialog::reject);
@@ -70,6 +67,53 @@ ComputerSettingsDialog::ComputerSettingsDialog(QWidget *parent, Computer *comput
   connect(ui->btnRemoveAlias, &QPushButton::clicked, this, &ComputerSettingsDialog::removeAlias);
   connect(ui->lineAddAlias, &QLineEdit::textChanged, this, &ComputerSettingsDialog::checkNewAliasName);
   connect(ui->listAliases, &QListWidget::itemSelectionChanged, this, &ComputerSettingsDialog::aliasSelected);
+  connect(ui->lineNameEdit, &QLineEdit::textEdited, this, &ComputerSettingsDialog::nameChanged);
+  connect(ui->comboDisplay, &QComboBox::currentIndexChanged, this, &ComputerSettingsDialog::revalidateName);
+}
+
+void ComputerSettingsDialog::showComputerSettings(const Computer &computer)
+{
+  ui->listAliases->clear();
+  for (const auto &alias : computer.aliases())
+    new QListWidgetItem(alias, ui->listAliases);
+
+  ui->comboShift->setCurrentIndex(computer.modifier(static_cast<int>(KeyboardModifier::Shift)));
+  ui->comboCtrl->setCurrentIndex(computer.modifier(static_cast<int>(KeyboardModifier::Ctrl)));
+  ui->comboAlt->setCurrentIndex(computer.modifier(static_cast<int>(KeyboardModifier::Alt)));
+  ui->comboMeta->setCurrentIndex(computer.modifier(static_cast<int>(KeyboardModifier::Meta)));
+  ui->comboSuper->setCurrentIndex(computer.modifier(static_cast<int>(KeyboardModifier::Super)));
+  ui->comboAltGr->setCurrentIndex(computer.modifier(static_cast<int>(KeyboardModifier::AltGr)));
+
+  ui->chkDeadTopLeft->setChecked(computer.switchCorner(static_cast<int>(TopLeft)));
+  ui->chkDeadTopRight->setChecked(computer.switchCorner(static_cast<int>(TopRight)));
+  ui->chkDeadBottomLeft->setChecked(computer.switchCorner(static_cast<int>(BottomLeft)));
+  ui->chkDeadBottomRight->setChecked(computer.switchCorner(static_cast<int>(BottomRight)));
+  ui->sbSwitchCornerSize->setValue(computer.switchCornerSize());
+
+  ui->chkWeakX11Focus->setChecked(Settings::value(Settings::Computer::WeakX11Focus.arg(computer.name())).toBool());
+
+  ui->chkFixCapsLock->setChecked(computer.fix(CapsLock));
+  ui->chkFixNumLock->setChecked(computer.fix(NumLock));
+  ui->chkFixScrollLock->setChecked(computer.fix(ScrollLock));
+  ui->chkFixXTest->setChecked(computer.fix(XTest));
+}
+
+void ComputerSettingsDialog::nameChanged(const QString &name)
+{
+  // a tile named after a computer in the layout stands for that computer, so show its settings
+  if (m_computers == nullptr) {
+    return;
+  }
+  if (const auto *existing = m_computers->findComputer(name, m_computer); existing != nullptr) {
+    showComputerSettings(*existing);
+  }
+}
+
+void ComputerSettingsDialog::revalidateName() const
+{
+  auto name = ui->lineNameEdit->text();
+  int position = 0;
+  ui->lineNameEdit->validator()->validate(name, position);
 }
 
 void ComputerSettingsDialog::accept()
@@ -87,6 +131,7 @@ void ComputerSettingsDialog::accept()
   }
 
   m_computer->setName(ui->lineNameEdit->text());
+  m_computer->setDisplay(ui->comboDisplay->currentData().toInt());
 
   m_computer->aliases().clear();
 
@@ -123,6 +168,10 @@ void ComputerSettingsDialog::accept()
   m_computer->setFix(XTest, ui->chkFixXTest->isChecked());
 
   Settings::setValue(Settings::Computer::WeakX11Focus.arg(m_computer->name()), ui->chkWeakX11Focus->isChecked());
+
+  if (m_computers != nullptr) {
+    m_computers->shareComputerSettings(*m_computer);
+  }
 
   QDialog::accept();
 }
