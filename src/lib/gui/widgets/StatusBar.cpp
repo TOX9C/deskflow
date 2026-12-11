@@ -18,6 +18,7 @@ StatusBar::StatusBar(QWidget *parent)
       m_btnFingerprint{new QPushButton(this)},
       m_lblSecurityIcon{new QLabel(this)},
       m_lblStatus{new QLabel(this)},
+      m_lblCursorLock{new QLabel(this)},
       m_btnUpdate{new QPushButton(this)},
       m_retryTimer{new QTimer(this)}
 {
@@ -40,13 +41,16 @@ StatusBar::StatusBar(QWidget *parent)
   m_lblStatus->setText(tr("%1 is not running").arg(kAppName));
   insertPermanentWidget(2, m_lblStatus, 1);
 
+  m_lblCursorLock->setVisible(false);
+  insertPermanentWidget(3, m_lblCursorLock);
+
   m_btnUpdate->setVisible(false);
   m_btnUpdate->setFlat(true);
   m_btnUpdate->setLayoutDirection(Qt::RightToLeft);
   m_btnUpdate->setIcon(QIcon::fromTheme(QStringLiteral("software-updates-release")));
   m_btnUpdate->setFixedHeight(btnHeight);
   m_btnUpdate->setIconSize(iconSize);
-  insertPermanentWidget(3, m_btnUpdate);
+  insertPermanentWidget(4, m_btnUpdate);
   connect(m_btnUpdate, &QPushButton::clicked, this, &StatusBar::requestUpdateVersion);
 
   m_retryTimer->setInterval(1000);
@@ -167,6 +171,12 @@ void StatusBar::updateFound(const QString &version)
 {
   m_btnUpdate->setVisible(true);
   m_btnUpdate->setToolTip(tr("A new version v%1 is available").arg(version));
+}
+
+void StatusBar::setCursorLock(const QString &text)
+{
+  m_lblCursorLock->setText(text);
+  m_lblCursorLock->setVisible(!text.isEmpty());
 }
 
 void StatusBar::changeEvent(QEvent *e)

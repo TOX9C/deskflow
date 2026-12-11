@@ -31,6 +31,8 @@ public:
   void setSecurityLevel(const QString &securityLevel);
   void setBtnFingerprintVisible(bool visible);
   void updateFound(const QString &version);
+  //! Show why the cursor is locked, hide the lock when \p text is empty
+  void setCursorLock(const QString &text);
 
 Q_SIGNALS:
   void requestShowMyFingerprints();
@@ -45,6 +47,7 @@ private:
   QPushButton *m_btnFingerprint = nullptr;
   QLabel *m_lblSecurityIcon = nullptr;
   QLabel *m_lblStatus = nullptr;
+  QLabel *m_lblCursorLock = nullptr;
   QPushButton *m_btnUpdate = nullptr;
   bool m_encrypted = false;
   QString m_securityLevel;

@@ -158,11 +158,12 @@ Server::Server(ServerConfig &config, PrimaryClient *primaryClient, deskflow::Com
   // primary computer (unless the user has disabled lock to computer in config)
   if (!m_disableLockToComputer && (m_primaryClient->getToggleMask() & KeyModifierScrollLock)) {
     LOG_INFO("scroll lock is on, locking cursor to computer");
-    m_lockedToComputer = true;
+    m_cursorLock.manual = true;
   } else if (m_defaultLockToComputerState) {
     LOG_INFO("default computer lock is on, locking cursor to computer");
-    m_lockedToComputer = true;
+    m_cursorLock.manual = true;
   }
+  publishCursorLock();
 }
 
 Server::~Server()
@@ -377,8 +378,7 @@ uint32_t Server::getActivePrimarySides() const
 
 bool Server::isLockedToComputerServer() const
 {
-  // locked if scroll-lock is toggled on
-  return m_lockedToComputer;
+  return m_cursorLock.active(m_active == m_primaryClient);
 }
 
 bool Server::isLockedToComputer() const
@@ -389,7 +389,7 @@ bool Server::isLockedToComputer() const
 
   // locked if we say we're locked
   if (isLockedToComputerServer()) {
-    if (!m_defaultLockToComputerState) {
+    if (m_cursorLock.manual && !m_defaultLockToComputerState) {
       LOG_INFO("cursor is locked to computer, check scroll lock key");
     }
     return true;
@@ -529,6 +529,8 @@ void Server::switchComputer(Target target, int32_t x, int32_t y, bool forScreens
         m_active->setClipboard(id, &m_clipboards[id].m_clipboard);
       }
     }
+
+    publishCursorLock();
 
     auto *info = new Server::SwitchToComputerInfo(m_active->getName());
     m_events->addEvent(Event(EventTypes::ServerComputerSwitched, this, info));
@@ -1311,20 +1313,45 @@ void Server::handleLockCursorToComputerEvent(const Event &event)
     break;
 
   case LockCursorToComputerInfo::kToggle:
-    newState = !m_lockedToComputer;
+    newState = !m_cursorLock.manual;
     break;
   }
 
   // enter new state
-  if (newState != m_lockedToComputer) {
-    m_lockedToComputer = newState;
-    LOG_INFO("cursor %s current computer", m_lockedToComputer ? "locked to" : "unlocked from");
-
-    m_primaryClient->reconfigure(getActivePrimarySides());
+  if (newState != m_cursorLock.manual) {
+    m_cursorLock.manual = newState;
+    publishCursorLock();
     if (!isLockedToComputerServer()) {
       stopRelativeMoves();
     }
   }
+}
+
+void Server::setAutoGameLock(std::optional<std::string> game)
+{
+  if (m_disableLockToComputer) {
+    return;
+  }
+  m_cursorLock.autoGame = std::move(game);
+  publishCursorLock();
+}
+
+void Server::publishCursorLock()
+{
+  const auto reason = m_cursorLock.reason(m_active == m_primaryClient);
+  // the first state is logged too, so the last lock line in a log is always from the running server
+  if (m_lockPublished && reason == m_publishedLockReason) {
+    return;
+  }
+  m_lockPublished = true;
+  m_publishedLockReason = reason;
+
+  if (reason.has_value()) {
+    LOG_INFO("cursor locked to current computer (%s)", reason->c_str());
+  } else {
+    LOG_INFO("cursor unlocked from current computer");
+  }
+  m_primaryClient->reconfigure(getActivePrimarySides());
 }
 
 void Server::onClipboardChanged(const BaseClientProxy *sender, ClipboardID id, uint32_t seqNum)

@@ -11,7 +11,6 @@
 #include <QFile>
 #include <QFileSystemWatcher>
 #include <QObject>
-#include <QTextStream>
 
 namespace deskflow::gui {
 
@@ -36,7 +35,7 @@ void FileTail::setWatchedFile(const QString &filePath)
   }
 
   m_file.setFileName(filePath);
-  if (!m_file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+  if (!m_file.open(QIODevice::ReadOnly)) {
     qCritical() << "failed to open file for tail:" << filePath;
     return;
   }
@@ -49,12 +48,20 @@ void FileTail::setWatchedFile(const QString &filePath)
 void FileTail::handleFileChanged(const QString &)
 {
   m_file.seek(m_lastPos);
-  QTextStream stream(&m_file);
-  while (!stream.atEnd()) {
-    QString line = stream.readLine();
-    Q_EMIT newLine(line);
+  const auto text = m_file.readAll();
+
+  // the writer may be part way through a line, so leave it for the next change
+  const auto end = text.lastIndexOf('\n') + 1;
+  m_lastPos += end;
+
+  for (auto line : text.first(end).split('\n')) {
+    if (line.endsWith('\r')) {
+      line.chop(1);
+    }
+    if (!line.isEmpty()) {
+      Q_EMIT newLine(QString::fromUtf8(line));
+    }
   }
-  m_lastPos = m_file.pos();
 }
 
 } // namespace deskflow::gui

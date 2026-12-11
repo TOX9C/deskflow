@@ -361,6 +361,17 @@ Display %2</source>
     </message>
 </context>
 <context>
+    <name>CursorLockStatus</name>
+    <message>
+        <source>Locked to %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Locked to %1 (%2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>FingerprintDialog</name>
     <message>
         <source>Local Fingerprints</source>
@@ -1320,6 +1331,30 @@ Enabling this setting will disable the server config GUI.</source>
     <message>
         <source>Remove all settings</source>
         <translation>すべての設定を消去する</translation>
+    </message>
+    <message>
+        <source>&amp;Game lock</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>While the cursor is on this computer and an app covers its whole monitor, the cursor stays here. List one program per line, such as game.exe.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Never lock for these programs:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>chrome.exe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Always lock for these programs, even in a window:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>game.exe</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

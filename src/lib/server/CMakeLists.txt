@@ -37,6 +37,8 @@ add_library(server STATIC
   DisplayRouting.cpp
   DisplayRouting.h
   DisplayTarget.h
+  GameLock.cpp
+  GameLock.h
   InputFilter.cpp
   InputFilter.h
   PrimaryClient.cpp
