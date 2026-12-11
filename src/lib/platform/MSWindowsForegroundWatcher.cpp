@@ -8,6 +8,7 @@
 
 #include "base/Log.h"
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cwchar>
@@ -34,25 +35,42 @@ std::string toUtf8(const std::wstring &text)
   return result;
 }
 
-std::string exeOf(HWND window)
+DWORD processOf(HWND window)
 {
   DWORD processId = 0;
   GetWindowThreadProcessId(window, &processId);
+  return processId;
+}
+
+std::wstring exeOfProcess(DWORD processId)
+{
   HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, processId);
   if (process == nullptr) {
     return {};
   }
 
+  // a long path can pass MAX_PATH, up to the longest path Windows allows
+  constexpr DWORD kLongestPath = 32768;
   std::wstring path(MAX_PATH, L'\0');
   auto size = static_cast<DWORD>(path.size());
-  const BOOL found = QueryFullProcessImageNameW(process, 0, path.data(), &size);
+  BOOL found = QueryFullProcessImageNameW(process, 0, path.data(), &size);
+  while (!found && GetLastError() == ERROR_INSUFFICIENT_BUFFER && path.size() < kLongestPath) {
+    path.resize(std::min<std::size_t>(path.size() * 2, kLongestPath));
+    size = static_cast<DWORD>(path.size());
+    found = QueryFullProcessImageNameW(process, 0, path.data(), &size);
+  }
   CloseHandle(process);
   if (!found) {
     return {};
   }
 
   path.resize(size);
-  return toUtf8(path.substr(path.find_last_of(L'\\') + 1));
+  return path.substr(path.find_last_of(L'\\') + 1);
+}
+
+std::string exeOf(HWND window)
+{
+  return toUtf8(exeOfProcess(processOf(window)));
 }
 
 bool coversMonitor(HWND window)
