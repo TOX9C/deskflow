@@ -68,9 +68,43 @@ std::wstring exeOfProcess(DWORD processId)
   return path.substr(path.find_last_of(L'\\') + 1);
 }
 
+// the window of a store app belongs to the process of the app, and sits inside a frame window
+// that belongs to ApplicationFrameHost.exe
+HWND hostedAppWindow(HWND frame)
+{
+  struct Search
+  {
+    DWORD frameProcess;
+    HWND app;
+  } search{processOf(frame), nullptr};
+
+  EnumChildWindows(
+      frame,
+      [](HWND child, LPARAM data) -> BOOL {
+        auto &search = *reinterpret_cast<Search *>(data);
+        std::array<wchar_t, 64> className{};
+        if (GetClassNameW(child, className.data(), static_cast<int>(className.size())) != 0 &&
+            std::wcscmp(className.data(), L"Windows.UI.Core.CoreWindow") == 0 &&
+            processOf(child) != search.frameProcess) {
+          search.app = child;
+          return FALSE;
+        }
+        return TRUE;
+      },
+      reinterpret_cast<LPARAM>(&search)
+  );
+  return search.app;
+}
+
 std::string exeOf(HWND window)
 {
-  return toUtf8(exeOfProcess(processOf(window)));
+  auto exe = exeOfProcess(processOf(window));
+  if (_wcsicmp(exe.c_str(), L"ApplicationFrameHost.exe") == 0) {
+    if (HWND app = hostedAppWindow(window); app != nullptr) {
+      exe = exeOfProcess(processOf(app));
+    }
+  }
+  return toUtf8(exe);
 }
 
 bool coversMonitor(HWND window)

@@ -131,7 +131,7 @@ struct CursorLock {
 `MSWindowsForegroundWatcher` in `src/lib/platform/` watches the foreground window with `SetWinEventHook(EVENT_SYSTEM_FOREGROUND)`. It also hooks `EVENT_OBJECT_LOCATIONCHANGE` for the process that owns the foreground window, so a game that switches between windowed and full screen is seen without a change of foreground. For each change, the class does these steps:
 
 1. Skip the shell windows `Progman` and `WorkerW`.
-2. Read the exe name with `GetWindowThreadProcessId` and `QueryFullProcessImageNameW`.
+2. Read the exe name with `GetWindowThreadProcessId` and `QueryFullProcessImageNameW`. A store app's window sits inside a frame window that belongs to `ApplicationFrameHost.exe`. For that frame, the name comes from the child window of class `Windows.UI.Core.CoreWindow` that another process owns, so the lists match the app's own exe.
 3. Compare the window rectangle with the monitor rectangle from `MonitorFromWindow` and `GetMonitorInfoW`. A maximized window with a title bar does not count, because over an auto-hidden taskbar it reaches every edge of the monitor.
 4. Report the exe name and whether the window covers its monitor, when either changed.
 
