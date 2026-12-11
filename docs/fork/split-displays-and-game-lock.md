@@ -106,23 +106,25 @@ The server locks the cursor to Windows when all of these are true:
 
 The **Never lock** list starts with the common browsers and video players: `chrome.exe`, `msedge.exe`, `firefox.exe`, `brave.exe`, `opera.exe`, `vlc.exe`, and `mpv.exe`. Full-screen YouTube in a browser therefore does not lock the cursor.
 
-**Scroll Lock** still works as a manual override.
+**Scroll Lock** still works as a manual override. The lock is on while either source holds it, so Scroll Lock locks the cursor at any time but cannot release a lock that a game holds.
+
+A window that covers its monitor and whose exe name cannot be read, such as a game protected by its anti-cheat, still locks. The reason then reads `game: unknown app`.
 
 ### Data shape
 
 The lock becomes two sources instead of one boolean:
 
 ```cpp
-enum class LockSource { Manual, AutoGame };
-
 struct CursorLock {
   bool manual = false;                 // toggled by Scroll Lock
   std::optional<std::string> autoGame; // exe name while a game holds the lock
-  bool active() const { return manual || autoGame.has_value(); }
+  bool active(bool onPrimary) const { return manual || (onPrimary && autoGame.has_value()); }
 };
 ```
 
-`Server::isLockedToComputerServer()` returns `CursorLock::active()`. The auto source only counts while `m_active == m_primaryClient`.
+`Server::isLockedToComputerServer()` returns `CursorLock::active(m_active == m_primaryClient)`. The rule that the auto source only counts on the primary lives in the type, so a unit test covers it without a running server.
+
+`CursorLock` and the decision table, `gameHoldingLock`, live in `src/lib/server/GameLock.h`. Both are plain functions of their inputs, so unit tests run them on any platform.
 
 ### Detection on Windows
 

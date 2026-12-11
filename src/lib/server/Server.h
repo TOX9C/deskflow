@@ -17,6 +17,7 @@
 #include "deskflow/MouseTypes.h"
 #include "server/Config.h"
 #include "server/DisplayRouting.h"
+#include "server/GameLock.h"
 
 #include <climits>
 #include <map>
@@ -178,6 +179,9 @@ public:
     m_clientListener = p;
   }
 
+  //! Hold the cursor on the primary while \p game is in the foreground, release it when none
+  void setAutoGameLock(std::optional<std::string> game);
+
   //@}
   //! @name accessors
   //@{
@@ -226,6 +230,10 @@ private:
   // returns true iff mouse should be locked to the current m_computer
   // according to this object or the primary client.
   bool isLockedToComputer() const;
+
+  // log the lock and its reason when either changed, and tell the primary
+  // which sides it may leave by
+  void publishCursorLock();
 
   // returns the jump zone of the client
   int32_t getJumpZoneSize(const BaseClientProxy *) const;
@@ -477,8 +485,9 @@ private:
   // which we should send broadcasted keys.
   bool m_keyboardBroadcasting = false;
 
-  // computer locking (former scroll lock)
-  bool m_lockedToComputer = false;
+  deskflow::server::CursorLock m_cursorLock;
+  // the lock reason last logged, none while unlocked
+  std::optional<std::string> m_publishedLockReason;
 
   bool m_defaultLockToComputerState = false;
   bool m_disableLockToComputer = false;
