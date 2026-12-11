@@ -44,3 +44,11 @@ create_test(
   SOURCE DisplayRoutingTests.cpp
   WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/src/lib/server"
 )
+
+create_test(
+  NAME GameLockTests
+  DEPENDS server
+  LIBS base arch ${extra_libs}
+  SOURCE GameLockTests.cpp
+  WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/src/lib/server"
+)
