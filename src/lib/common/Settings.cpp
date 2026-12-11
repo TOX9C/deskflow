@@ -387,6 +387,14 @@ QVariant Settings::defaultValue(const QString &key)
   if (key == Server::ClipboardSize)
     return 3; // 3 MiB
 
+  if (key == Server::GameLockNever)
+    return QStringList{QStringLiteral("chrome.exe"), QStringLiteral("msedge.exe"), QStringLiteral("firefox.exe"),
+                       QStringLiteral("brave.exe"),  QStringLiteral("opera.exe"),  QStringLiteral("vlc.exe"),
+                       QStringLiteral("mpv.exe")};
+
+  if (key == Server::GameLockAlways)
+    return QStringList();
+
   return QVariant();
 }
 

@@ -112,6 +112,8 @@ public:
     inline static const auto EnableSwitchDoubleTap = QStringLiteral("server/enableSwitchDoubleTap");
     inline static const auto ExternalConfig = QStringLiteral("server/externalConfig");
     inline static const auto ExternalConfigFile = QStringLiteral("server/externalConfigFile");
+    inline static const auto GameLockAlways = QStringLiteral("server/gameLockAlways");
+    inline static const auto GameLockNever = QStringLiteral("server/gameLockNever");
     inline static const auto GridHeight = QStringLiteral("server/gridHeight");
     inline static const auto GridWidth = QStringLiteral("server/gridWidth");
     inline static const auto Heartbeat = QStringLiteral("server/heartbeat");
@@ -329,6 +331,8 @@ private:
     , Server::EnableSwitchDoubleTap
     , Server::ExternalConfig
     , Server::ExternalConfigFile
+    , Server::GameLockAlways
+    , Server::GameLockNever
     , Server::GridHeight
     , Server::GridWidth
     , Server::Heartbeat

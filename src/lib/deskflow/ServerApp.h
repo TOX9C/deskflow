@@ -39,6 +39,9 @@ class ISocketFactory;
 namespace deskflow {
 class ServerArgs;
 }
+#if defined(_WIN32)
+class MSWindowsForegroundWatcher;
+#endif
 
 class ServerApp : public App
 {
@@ -46,7 +49,7 @@ class ServerApp : public App
 
 public:
   explicit ServerApp(IEventQueue *events, const QString &processName = QString());
-  ~ServerApp() override = default;
+  ~ServerApp() override;
 
   //
   // IApp overrides
@@ -103,6 +106,8 @@ public:
 
 private:
   void handleComputerSwitched() const;
+  void startGameLock();
+  void stopGameLock();
   std::unique_ptr<ISocketFactory> getSocketFactory() const;
   NetworkAddress getAddress(const NetworkAddress &address) const;
 
@@ -116,4 +121,7 @@ private:
   NetworkAddress *m_deskflowAddress = nullptr;
   std::string m_name;
   std::shared_ptr<deskflow::server::Config> m_config;
+#if defined(_WIN32)
+  std::unique_ptr<MSWindowsForegroundWatcher> m_foregroundWatcher;
+#endif
 };

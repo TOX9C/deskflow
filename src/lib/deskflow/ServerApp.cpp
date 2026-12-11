@@ -25,6 +25,7 @@
 #include "server/ClientListener.h"
 #include "server/ClientProxy.h"
 #include "server/Config.h"
+#include "server/GameLock.h"
 #include "server/PrimaryClient.h"
 #include "server/Server.h"
 
@@ -33,6 +34,7 @@
 
 #if defined(Q_OS_WIN)
 #include "platform/MSWindowsComputer.h"
+#include "platform/MSWindowsForegroundWatcher.h"
 #endif
 
 #if WINAPI_XWINDOWS
@@ -60,6 +62,8 @@ ServerApp::ServerApp(IEventQueue *events, const QString &processName) : App(even
   m_name = Settings::value(Settings::Core::ComputerName).toString().toStdString();
   // do nothing
 }
+
+ServerApp::~ServerApp() = default;
 
 void ServerApp::parseArgs()
 {
@@ -198,6 +202,7 @@ void ServerApp::stopServer()
 {
   using enum ServerState;
   if (m_serverState == Started) {
+    stopGameLock();
     closeServer(m_server);
     closeClientListener(m_listener);
     m_server = nullptr;
@@ -373,6 +378,7 @@ bool ServerApp::startServer()
     listener->setServer(m_server);
     m_server->setListener(listener);
     m_listener = listener;
+    startGameLock();
     LOG_DEBUG("started server, waiting for clients");
     ipcSendConnectionState(deskflow::core::ConnectionState::Listening);
     m_serverState = Started;
@@ -475,6 +481,34 @@ Server *ServerApp::openServer(ServerConfig &config, PrimaryClient *primaryClient
   }
 
   return server;
+}
+
+void ServerApp::startGameLock()
+{
+#if defined(Q_OS_WIN)
+  const auto readList = [](const QString &key) {
+    std::vector<std::string> list;
+    for (const auto &entry : Settings::value(key).toStringList()) {
+      if (const auto exe = entry.trimmed(); !exe.isEmpty()) {
+        list.push_back(exe.toStdString());
+      }
+    }
+    return list;
+  };
+  const GameLockLists lists{readList(Settings::Server::GameLockNever), readList(Settings::Server::GameLockAlways)};
+
+  m_foregroundWatcher =
+      std::make_unique<MSWindowsForegroundWatcher>([this, lists](const std::string &exe, bool coversMonitor) {
+        m_server->setAutoGameLock(gameHoldingLock({exe, coversMonitor}, lists));
+      });
+#endif
+}
+
+void ServerApp::stopGameLock()
+{
+#if defined(Q_OS_WIN)
+  m_foregroundWatcher.reset();
+#endif
 }
 
 void ServerApp::handleComputerSwitched() const

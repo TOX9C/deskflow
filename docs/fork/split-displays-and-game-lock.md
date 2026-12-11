@@ -128,14 +128,16 @@ struct CursorLock {
 
 ### Detection on Windows
 
-A new class in `src/lib/platform/` watches the foreground window with `SetWinEventHook(EVENT_SYSTEM_FOREGROUND)` and `EVENT_OBJECT_LOCATIONCHANGE`. For each change, the class does these steps:
+`MSWindowsForegroundWatcher` in `src/lib/platform/` watches the foreground window with `SetWinEventHook(EVENT_SYSTEM_FOREGROUND)`. It also hooks `EVENT_OBJECT_LOCATIONCHANGE` for the process that owns the foreground window, so a game that switches between windowed and full screen is seen without a change of foreground. For each change, the class does these steps:
 
 1. Skip the shell windows `Progman` and `WorkerW`.
 2. Read the exe name with `GetWindowThreadProcessId` and `QueryFullProcessImageNameW`.
-3. Compare the window rectangle with the monitor rectangle from `MonitorFromWindow` and `GetMonitorInfoW`.
-4. Apply the decision table and report the result to the server.
+3. Compare the window rectangle with the monitor rectangle from `MonitorFromWindow` and `GetMonitorInfoW`. A maximized window with a title bar does not count, because over an auto-hidden taskbar it reaches every edge of the monitor.
+4. Report the exe name and whether the window covers its monitor, when either changed.
 
-The two lists live in the GUI settings. The core already reads settings directly through `Settings::value`, as `Config.cpp` does for corner options.
+The watcher reports facts and does not apply the decision table. The platform library does not link the server library, so `ServerApp` applies `gameHoldingLock` to each report and calls `Server::setAutoGameLock`. The hooks are out of context, so Windows delivers them to the thread that set them while it pumps messages. That thread is the server's main thread, which runs the event queue, so the watcher needs no thread of its own.
+
+The two lists live in the settings keys `server/gameLockNever` and `server/gameLockAlways`. The **Game lock** tab of the settings dialog, shown on Windows only, edits them with one exe name per line. `ServerApp` reads them through `Settings::value` when the server starts. A server that disables the lock to computer ignores the game lock too.
 
 ### Lock indicator
 
