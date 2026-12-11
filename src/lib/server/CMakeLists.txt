@@ -34,6 +34,9 @@ add_library(server STATIC
   ClientProxyUnknown.h
   Config.cpp
   Config.h
+  DisplayRouting.cpp
+  DisplayRouting.h
+  DisplayTarget.h
   InputFilter.cpp
   InputFilter.h
   PrimaryClient.cpp

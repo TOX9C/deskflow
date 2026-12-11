@@ -205,6 +205,15 @@ public:
   */
   bool addComputer(const std::string &name);
 
+  //! Add display cell
+  /*!
+  Adds a cell named like "computer#2" for one display of a known computer,
+  so the layout can link each display on its own.  The cell starts with
+  the options of the computer.  Returns false if the computer is unknown
+  or \c display is 0.  Adding a cell that exists succeeds.
+  */
+  bool addDisplayCell(const std::string &computer, uint8_t display);
+
   //! Add alias
   /*!
   Adds an alias for a computer name.  An alias can be used
@@ -398,6 +407,7 @@ private:
   void readSectionOptions(ConfigReadContext &);
   void readSectionScreens(ConfigReadContext &);
   void readSectionLinks(ConfigReadContext &);
+  void addDisplayCellNamed(const std::string &cell);
   void readSectionAliases(ConfigReadContext &);
 
   InputFilter::Condition *

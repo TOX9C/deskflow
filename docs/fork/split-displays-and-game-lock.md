@@ -41,18 +41,28 @@ struct DisplayTarget {
 };
 ```
 
-Display numbers start at 1 and follow the macOS arrangement from left to right, then from top to bottom. Display 1 is the leftmost display in **System Settings > Displays > Arrange**.
+Display numbers start at 1 and follow the macOS arrangement from left to right, then from top to bottom. Display 1 is the leftmost display in **System Settings > Displays > Arrange**. A mirrored pair reports one rectangle twice and counts as one display.
 
-The server keeps one more piece of state next to `m_active`. That state is the active display index, which is empty when the whole computer is active. Every edge check on a secondary computer uses the rectangle of the active display when one is set, and the whole shape when none is set.
+The server keeps one more piece of state next to `m_active`. That state is the active display index, which is empty when the whole computer is active. Every edge check on a secondary computer uses the rectangle of the active display when one is set, and the whole shape when none is set. One function, `Server::cursorBounds`, makes that choice.
+
+The neighbor walk that used to live in `Server` is now `DisplayRouter` in `src/lib/server/DisplayRouting.h`. It works on layout cell names and rectangles only, so unit tests drive it without a running server.
+
+A switch that crosses no edge, such as a hotkey or the end of the screen saver, enters the display under the cursor when the layout has a cell for that display.
+
+### Config file
+
+The links section creates a cell such as `MacBook-Air#2` the first time it names it. The base computer, `MacBook-Air`, must be a known computer, and the display cell starts with its options. The client still connects as `MacBook-Air`.
+
+Before this change, `#` started a comment anywhere in a line, so `MacBook-Air#2` read as `MacBook-Air`. Now `#` starts a comment only at the start of a line or after a space or tab. A line such as `right = MacBook-Air#2 # external` keeps both the name and the comment. A config that put a comment directly after a word, such as `right = Mac#note`, now reads the whole word as a name.
 
 ### Protocol
 
-1. The client sends a new message, `DDSP`, after `DINF`. `DDSP` carries the list of display rectangles.
+1. The client sends a new message, `DDSP`, after `DINF`. `DDSP` carries the list of display rectangles. Its format is `DDSP%4I`: x, y, width and height of each display, as signed 32-bit values.
 2. The client also sends `DDSP` when macOS reports a display change through `CGDisplayRegisterReconfigurationCallback`.
 3. A new `ClientProxy1_9` handles `DDSP`. This follows the existing pattern of one proxy class per protocol minor version.
 4. The protocol minor version goes from 8 to 9. An upstream Deskflow server or client at 1.8 does not get the message.
 
-A client that never sends `DDSP` behaves as it does today. A layout name with `#n` that points at a missing display falls back to the whole computer and logs a warning.
+A client that never sends `DDSP` behaves as it does today. A layout name with `#n` that points at a missing display falls back to the whole computer and logs a warning each time the cursor enters it. The cell keeps its links, so the cursor can still return.
 
 ### Layout editor
 

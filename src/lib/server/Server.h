@@ -16,9 +16,11 @@
 #include "deskflow/KeyTypes.h"
 #include "deskflow/MouseTypes.h"
 #include "server/Config.h"
+#include "server/DisplayRouting.h"
 
 #include <climits>
 #include <map>
+#include <optional>
 #include <set>
 #include <vector>
 
@@ -203,6 +205,13 @@ public:
   //@}
 
 private:
+  //! A client and, when the layout targets one, the display of it that holds the cursor
+  struct Target
+  {
+    BaseClientProxy *client = nullptr;
+    std::optional<uint8_t> display;
+  };
+
   // get canonical name of client
   std::string getName(const BaseClientProxy *) const;
 
@@ -222,42 +231,47 @@ private:
   int32_t getJumpZoneSize(const BaseClientProxy *) const;
 
   // change the active m_computer
-  void switchComputer(BaseClientProxy *, int32_t x, int32_t y, bool forScreenSaver);
+  void switchComputer(const Target &dst, int32_t x, int32_t y, bool forScreenSaver);
 
   // jump to computer
   void jumpToComputer(BaseClientProxy *);
 
-  // convert pixel position to fraction, using x or y depending on the
-  // direction.
-  float mapToFraction(const BaseClientProxy *, Direction, int32_t x, int32_t y) const;
+  // the target a switch that crosses no edge enters: the display under
+  // x,y when the layout has a cell for it, otherwise the whole client.
+  Target entryTarget(BaseClientProxy *, int32_t x, int32_t y) const;
 
-  // convert fraction to pixel position, writing only x or y depending
-  // on the direction.
-  void mapToPixel(const BaseClientProxy *, Direction, float f, int32_t &x, int32_t &y) const;
+  // the rectangle that bounds the cursor on the target, and on the active target
+  deskflow::DisplayRect cursorBounds(const Target &) const;
+  deskflow::DisplayRect activeBounds() const;
+
+  // routes over layout cells using the geometry of the connected clients
+  deskflow::server::DisplayRouter router() const;
+  deskflow::server::Region regionOf(const Target &) const;
+  Target targetOf(const deskflow::server::Region &) const;
 
   // returns true if the client has a neighbor anywhere along the edge
   // indicated by the direction.
   bool hasAnyNeighbor(const BaseClientProxy *, Direction) const;
 
-  // lookup neighboring computer, mapping the coordinate independent of
-  // the direction to the neighbor's coordinate space.
-  BaseClientProxy *getNeighbor(const BaseClientProxy *, Direction, int32_t &x, int32_t &y) const;
+  // lookup the neighbor of the active target, mapping the coordinate
+  // independent of the direction to the neighbor's coordinate space.
+  std::optional<Target> getNeighbor(Direction, int32_t &x, int32_t &y) const;
 
-  // lookup neighboring computer.  given a position relative to the
-  // source computer, find the computer we should move onto and where.
-  // if the position is sufficiently far from the source then we
-  // cross multiple computers.  if there is no suitable computer then
-  // return nullptr and x,y are not modified.
-  BaseClientProxy *mapToNeighbor(BaseClientProxy *, Direction, int32_t &x, int32_t &y) const;
+  // lookup the neighbor of the active target.  given a position relative
+  // to it, find the target we should move onto and where.  if the position
+  // is sufficiently far from the source then we cross multiple targets.
+  // if there is no suitable target then return nothing.
+  std::optional<Target> mapToNeighbor(Direction, int32_t &x, int32_t &y) const;
 
   // adjusts x and y or neither to avoid ending up in a jump zone
-  // after entering the client in the given direction.
-  void avoidJumpZone(const BaseClientProxy *, Direction, int32_t &x, int32_t &y) const;
+  // after entering the target in the given direction.
+  void avoidJumpZone(const Target &, Direction, int32_t &x, int32_t &y) const;
 
   // test if a switch is permitted.  this includes testing user
   // options like switch delay and tracking any state required to
   // implement them.  returns true iff a switch is permitted.
-  bool isSwitchOkay(BaseClientProxy *dst, Direction, int32_t x, int32_t y, int32_t xActive, int32_t yActive);
+  bool
+  isSwitchOkay(const std::optional<Target> &dst, Direction, int32_t x, int32_t y, int32_t xActive, int32_t yActive);
 
   // update switch state due to a mouse move at \p x, \p y that
   // doesn't switch computers.
@@ -290,9 +304,9 @@ private:
   // returns true iff the delay switch timer is started
   bool isSwitchWaitStarted() const;
 
-  // returns the corner (ScreenSwitchCornerMasks) where x,y is on the
-  // given client.  corners have the given size.
-  uint32_t getCorner(const BaseClientProxy *, int32_t x, int32_t y, int32_t size) const;
+  // returns the corner (ScreenSwitchCornerMasks) where x,y is in the
+  // given bounds.  corners have the given size.
+  uint32_t getCorner(const deskflow::DisplayRect &bounds, int32_t x, int32_t y, int32_t size) const;
 
   // stop relative mouse moves
   void stopRelativeMoves();
@@ -376,8 +390,9 @@ private:
   // the Primary Computer Client
   PrimaryClient *m_primaryClient = nullptr;
 
-  // the client with focus
+  // the client with focus, and its display when the layout targets one
   BaseClientProxy *m_active = nullptr;
+  std::optional<uint8_t> m_activeDisplay;
 
   // current configuration
   ServerConfig *m_config = nullptr;
@@ -388,7 +403,7 @@ private:
   // state saved when screen saver activates
   BaseClientProxy *m_activeSaver = nullptr;
 
-  BaseClientProxy *m_switchComputer = nullptr;
+  std::optional<Target> m_switchTarget;
   double m_switchWaitDelay = 0.0;
   EventQueueTimer *m_switchWaitTimer = nullptr;
 

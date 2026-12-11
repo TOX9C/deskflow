@@ -23,6 +23,7 @@
 #include "server/ClientListener.h"
 #include "server/ClientProxy.h"
 #include "server/ClientProxyUnknown.h"
+#include "server/DisplayTarget.h"
 #include "server/PrimaryClient.h"
 
 #ifdef _WIN32
@@ -35,6 +36,17 @@
 #include <ctime>
 
 using namespace deskflow::server;
+
+namespace {
+
+ComputerGeometry geometryOf(const BaseClientProxy *client)
+{
+  ComputerGeometry geometry{{}, client->getDisplays()};
+  client->getShape(geometry.shape.x, geometry.shape.y, geometry.shape.w, geometry.shape.h);
+  return geometry;
+}
+
+} // namespace
 
 //
 // Server
@@ -395,9 +407,17 @@ int32_t Server::getJumpZoneSize(const BaseClientProxy *client) const
   }
 }
 
-void Server::switchComputer(BaseClientProxy *dst, int32_t x, int32_t y, bool forScreensaver)
+void Server::switchComputer(const Target &target, int32_t x, int32_t y, bool forScreensaver)
 {
+  BaseClientProxy *dst = target.client;
   assert(dst != nullptr);
+
+  if (target.display && *target.display > dst->getDisplays().size()) {
+    LOG_WARN(
+        "layout targets display %d of \"%s\" but it reported %zu, using the whole computer", *target.display,
+        getName(dst).c_str(), dst->getDisplays().size()
+    );
+  }
 
   int32_t dx;
   int32_t dy;
@@ -448,6 +468,7 @@ void Server::switchComputer(BaseClientProxy *dst, int32_t x, int32_t y, bool for
   m_yDelta = 0;
   m_xDelta2 = 0;
   m_yDelta2 = 0;
+  m_activeDisplay = target.display;
 
   // wrapping means leaving the active computer and entering it again.
   // since that's a waste of time we skip that and just warp the
@@ -522,56 +543,53 @@ void Server::jumpToComputer(BaseClientProxy *newComputer)
   int32_t y;
   newComputer->getJumpCursorPos(x, y);
 
-  switchComputer(newComputer, x, y, false);
+  switchComputer(entryTarget(newComputer, x, y), x, y, false);
 }
 
-float Server::mapToFraction(const BaseClientProxy *client, Direction dir, int32_t x, int32_t y) const
+Server::Target Server::entryTarget(BaseClientProxy *client, int32_t x, int32_t y) const
 {
-  int32_t sx;
-  int32_t sy;
-  int32_t sw;
-  int32_t sh;
-  client->getShape(sx, sy, sw, sh);
-  switch (dir) {
-    using enum Direction;
-  case Left:
-  case Right:
-    return (y - sy + 0.5f) / static_cast<float>(sh);
-
-  case Top:
-  case Bottom:
-    return (x - sx + 0.5f) / static_cast<float>(sw);
-
-  case NoDirection:
-    assert(0 && "bad direction");
-    break;
+  const auto displays = client->getDisplays();
+  for (std::size_t i = 0; i < displays.size(); ++i) {
+    const Target target{client, static_cast<uint8_t>(i + 1)};
+    if (displays[i].contains(x, y) && m_config->isComputer(regionOf(target).cell)) {
+      return target;
+    }
   }
-  return 0.0f;
+  return {client, std::nullopt};
 }
 
-void Server::mapToPixel(const BaseClientProxy *client, Direction dir, float f, int32_t &x, int32_t &y) const
+deskflow::DisplayRect Server::cursorBounds(const Target &target) const
 {
-  int32_t sx;
-  int32_t sy;
-  int32_t sw;
-  int32_t sh;
-  client->getShape(sx, sy, sw, sh);
-  switch (dir) {
-    using enum Direction;
-  case Left:
-  case Right:
-    y = static_cast<int32_t>(f * sh) + sy;
-    break;
+  return deskflow::server::cursorBounds(geometryOf(target.client), target.display);
+}
 
-  case Top:
-  case Bottom:
-    x = static_cast<int32_t>(f * sw) + sx;
-    break;
+deskflow::DisplayRect Server::activeBounds() const
+{
+  return cursorBounds({m_active, m_activeDisplay});
+}
 
-  case NoDirection:
-    assert(0 && "bad direction");
-    break;
-  }
+DisplayRouter Server::router() const
+{
+  return DisplayRouter(*m_config, [this](const std::string &computer) -> std::optional<ComputerGeometry> {
+    const auto client = m_clients.find(computer);
+    if (client == m_clients.end()) {
+      return std::nullopt;
+    }
+    return geometryOf(client->second);
+  });
+}
+
+Region Server::regionOf(const Target &target) const
+{
+  return Region{DisplayTarget{getName(target.client), target.display}.cell(), cursorBounds(target)};
+}
+
+Server::Target Server::targetOf(const Region &region) const
+{
+  const auto target = DisplayTarget::parse(region.cell);
+  const auto client = m_clients.find(target.computer);
+  assert(client != m_clients.end());
+  return {client->second, target.display};
 }
 
 bool Server::hasAnyNeighbor(const BaseClientProxy *client, Direction dir) const
@@ -581,175 +599,46 @@ bool Server::hasAnyNeighbor(const BaseClientProxy *client, Direction dir) const
   return m_config->hasNeighbor(getName(client), dir);
 }
 
-BaseClientProxy *Server::getNeighbor(const BaseClientProxy *src, Direction dir, int32_t &x, int32_t &y) const
+std::optional<Server::Target> Server::getNeighbor(Direction dir, int32_t &x, int32_t &y) const
 {
-  // note -- must be locked on entry
-
-  assert(src != nullptr);
-
-  // get source computer name
-  std::string srcName = getName(src);
-  assert(!srcName.empty());
-  LOG_VERBOSE("find neighbor on %s of \"%s\"", Config::dirName(dir), srcName.c_str());
-
-  // convert position to fraction
-  float t = mapToFraction(src, dir, x, y);
-
-  // search for the closest neighbor that exists in direction dir
-  float tTmp;
-  for (;;) {
-    std::string dstName(m_config->getNeighbor(srcName, dir, t, &tTmp));
-
-    // if nothing in that direction then return nullptr. if the
-    // destination is the source then we can make no more
-    // progress in this direction.  since we haven't found a
-    // connected neighbor we return nullptr.
-    if (dstName.empty()) {
-      LOG_VERBOSE("no neighbor on %s of \"%s\"", Config::dirName(dir), srcName.c_str());
-      return nullptr;
-    }
-
-    // look up neighbor cell.  if the computer is connected and
-    // ready then we can stop.
-    if (ClientList::const_iterator index = m_clients.find(dstName); index != m_clients.end()) {
-      LOG_VERBOSE("\"%s\" is on %s of \"%s\" at %f", dstName.c_str(), Config::dirName(dir), srcName.c_str(), t);
-      mapToPixel(index->second, dir, tTmp, x, y);
-      return index->second;
-    }
-
-    // skip over unconnected computer
-    LOG_VERBOSE("ignored \"%s\" on %s of \"%s\"", dstName.c_str(), Config::dirName(dir), srcName.c_str());
-    srcName = dstName;
-
-    // use position on skipped computer
-    t = tTmp;
+  const auto dst = router().neighbor(regionOf({m_active, m_activeDisplay}), dir, x, y);
+  if (!dst) {
+    return std::nullopt;
   }
+  return targetOf(*dst);
 }
 
-BaseClientProxy *Server::mapToNeighbor(BaseClientProxy *src, Direction srcSide, int32_t &x, int32_t &y) const
+std::optional<Server::Target> Server::mapToNeighbor(Direction dir, int32_t &x, int32_t &y) const
 {
-  // note -- must be locked on entry
-
-  assert(src != nullptr);
-
-  // get the first neighbor
-  BaseClientProxy *dst = getNeighbor(src, srcSide, x, y);
-  if (dst == nullptr) {
-    return nullptr;
+  const auto dst = router().mapToNeighbor(regionOf({m_active, m_activeDisplay}), dir, x, y);
+  if (!dst) {
+    return std::nullopt;
   }
-
-  // get the source computer's size
-  int32_t dx;
-  int32_t dy;
-  int32_t dw;
-  int32_t dh;
-  BaseClientProxy *lastGoodComputer = src;
-  lastGoodComputer->getShape(dx, dy, dw, dh);
-
-  // find destination computer, adjusting x or y (but not both).  the
-  // searches are done in a sort of canonical computer space where
-  // the upper-left corner is 0,0 for each computer.  we adjust from
-  // actual to canonical position on entry to and from canonical to
-  // actual on exit from the search.
-  switch (srcSide) {
-    using enum Direction;
-  case Left:
-    x -= dx;
-    while (dst != nullptr) {
-      lastGoodComputer = dst;
-      lastGoodComputer->getShape(dx, dy, dw, dh);
-      x += dw;
-      if (x >= 0) {
-        break;
-      }
-      LOG_VERBOSE("skipping over computer %s", getName(dst).c_str());
-      dst = getNeighbor(lastGoodComputer, srcSide, x, y);
-    }
-    assert(lastGoodComputer != nullptr);
-    x += dx;
-    break;
-
-  case Right:
-    x -= dx;
-    while (dst != nullptr) {
-      x -= dw;
-      lastGoodComputer = dst;
-      lastGoodComputer->getShape(dx, dy, dw, dh);
-      if (x < dw) {
-        break;
-      }
-      LOG_VERBOSE("skipping over computer %s", getName(dst).c_str());
-      dst = getNeighbor(lastGoodComputer, srcSide, x, y);
-    }
-    assert(lastGoodComputer != nullptr);
-    x += dx;
-    break;
-
-  case Top:
-    y -= dy;
-    while (dst != nullptr) {
-      lastGoodComputer = dst;
-      lastGoodComputer->getShape(dx, dy, dw, dh);
-      y += dh;
-      if (y >= 0) {
-        break;
-      }
-      LOG_VERBOSE("skipping over computer %s", getName(dst).c_str());
-      dst = getNeighbor(lastGoodComputer, srcSide, x, y);
-    }
-    assert(lastGoodComputer != nullptr);
-    y += dy;
-    break;
-
-  case Bottom:
-    y -= dy;
-    while (dst != nullptr) {
-      y -= dh;
-      lastGoodComputer = dst;
-      lastGoodComputer->getShape(dx, dy, dw, dh);
-      if (y < dh) {
-        break;
-      }
-      LOG_VERBOSE("skipping over computer %s", getName(dst).c_str());
-      dst = getNeighbor(lastGoodComputer, srcSide, x, y);
-    }
-    assert(lastGoodComputer != nullptr);
-    y += dy;
-    break;
-
-  case NoDirection:
-    assert(0 && "bad direction");
-    return nullptr;
-  }
-
-  // save destination computer
-  assert(lastGoodComputer != nullptr);
-  dst = lastGoodComputer;
 
   // if entering primary computer then be sure to move in far enough
   // to avoid the jump zone.  if entering a side that doesn't have
   // a neighbor (i.e. an asymmetrical side) then we don't need to
   // move inwards because that side can't provoke a jump.
-  avoidJumpZone(dst, srcSide, x, y);
-
-  return dst;
+  const auto target = targetOf(*dst);
+  avoidJumpZone(target, dir, x, y);
+  return target;
 }
 
-void Server::avoidJumpZone(const BaseClientProxy *dst, Direction dir, int32_t &x, int32_t &y) const
+void Server::avoidJumpZone(const Target &dst, Direction dir, int32_t &x, int32_t &y) const
 {
   // we only need to avoid jump zones on the primary computer
-  if (dst != m_primaryClient) {
+  if (dst.client != m_primaryClient) {
     return;
   }
 
-  const std::string dstName(getName(dst));
-  int32_t dx;
-  int32_t dy;
-  int32_t dw;
-  int32_t dh;
-  dst->getShape(dx, dy, dw, dh);
-  float t = mapToFraction(dst, dir, x, y);
-  int32_t z = getJumpZoneSize(dst);
+  const auto region = regionOf(dst);
+  const std::string &dstName = region.cell;
+  const int32_t dx = region.bounds.x;
+  const int32_t dy = region.bounds.y;
+  const int32_t dw = region.bounds.w;
+  const int32_t dh = region.bounds.h;
+  float t = deskflow::server::mapToFraction(region.bounds, dir, x, y);
+  int32_t z = getJumpZoneSize(dst.client);
 
   // move in far enough to avoid the jump zone.  if entering a side
   // that doesn't have a neighbor (i.e. an asymmetrical side) then we
@@ -782,13 +671,13 @@ void Server::avoidJumpZone(const BaseClientProxy *dst, Direction dir, int32_t &x
 }
 
 bool Server::isSwitchOkay(
-    BaseClientProxy *newComputer, Direction dir, int32_t x, int32_t y, int32_t xActive, int32_t yActive
+    const std::optional<Target> &newComputer, Direction dir, int32_t x, int32_t y, int32_t xActive, int32_t yActive
 )
 {
   LOG_VERBOSE("try to leave \"%s\" on %s", getName(m_active).c_str(), Config::dirName(dir));
 
   // is there a neighbor?
-  if (newComputer == nullptr) {
+  if (!newComputer) {
     // there's no neighbor.  we don't want to switch and we don't
     // want to try to switch later.
     LOG_VERBOSE("no neighbor %s", Config::dirName(dir));
@@ -803,9 +692,9 @@ bool Server::isSwitchOkay(
   // note if the switch direction has changed.  save the new
   // direction and computer if so.
   bool isNewDirection = (dir != m_switchDir);
-  if (isNewDirection || m_switchComputer == nullptr) {
+  if (isNewDirection || !m_switchTarget) {
     m_switchDir = dir;
-    m_switchComputer = newComputer;
+    m_switchTarget = newComputer;
   }
 
   // is this a double tap and do we care?
@@ -845,7 +734,7 @@ bool Server::isSwitchOkay(
       size = i->second;
     }
     // see if we're in a locked corner
-    if ((getCorner(m_active, xActive, yActive, size) & corners) != 0) {
+    if ((getCorner(activeBounds(), xActive, yActive, size) & corners) != 0) {
       // yep, no switching
       LOG_VERBOSE("locked in corner");
       preventSwitch = true;
@@ -871,8 +760,8 @@ void Server::noSwitch(int32_t x, int32_t y)
 
 void Server::stopSwitch()
 {
-  if (m_switchComputer != nullptr) {
-    m_switchComputer = nullptr;
+  if (m_switchTarget) {
+    m_switchTarget.reset();
     m_switchDir = Direction::NoDirection;
     stopSwitchTwoTap();
     stopSwitchWait();
@@ -896,11 +785,7 @@ void Server::armSwitchTwoTap(int32_t x, int32_t y)
     } else if (!m_switchTwoTapArmed) {
       // still time for a double tap.  see if we left the tap
       // zone and, if so, arm the two tap.
-      int32_t ax;
-      int32_t ay;
-      int32_t aw;
-      int32_t ah;
-      m_active->getShape(ax, ay, aw, ah);
+      const auto [ax, ay, aw, ah] = activeBounds();
       int32_t tapZone = m_primaryClient->getJumpZoneSize();
       if (tapZone < m_switchTwoTapZone) {
         tapZone = m_switchTwoTapZone;
@@ -975,16 +860,9 @@ bool Server::isSwitchWaitStarted() const
   return (m_switchWaitTimer != nullptr);
 }
 
-uint32_t Server::getCorner(const BaseClientProxy *client, int32_t x, int32_t y, int32_t size) const
+uint32_t Server::getCorner(const deskflow::DisplayRect &bounds, int32_t x, int32_t y, int32_t size) const
 {
-  assert(client != nullptr);
-
-  // get client computer shape
-  int32_t ax;
-  int32_t ay;
-  int32_t aw;
-  int32_t ah;
-  client->getShape(ax, ay, aw, ah);
+  const auto [ax, ay, aw, ah] = bounds;
 
   // check for x,y on the left or right
   int32_t xSide;
@@ -1030,12 +908,8 @@ uint32_t Server::getCorner(const BaseClientProxy *client, int32_t x, int32_t y, 
 void Server::stopRelativeMoves()
 {
   if (m_relativeMoves && m_active != m_primaryClient) {
-    // warp to the center of the active client so we know where we are
-    int32_t ax;
-    int32_t ay;
-    int32_t aw;
-    int32_t ah;
-    m_active->getShape(ax, ay, aw, ah);
+    // warp to the center of the active target so we know where we are
+    const auto [ax, ay, aw, ah] = activeBounds();
     m_x = ax + (aw >> 1);
     m_y = ay + (ah >> 1);
     m_xDelta = 0;
@@ -1283,7 +1157,8 @@ void Server::handleSwitchWaitTimeout()
   }
 
   // switch computer
-  switchComputer(m_switchComputer, m_switchWaitX, m_switchWaitY, false);
+  assert(m_switchTarget);
+  switchComputer(*m_switchTarget, m_switchWaitX, m_switchWaitY, false);
 }
 
 void Server::handleClientDisconnected(BaseClientProxy *client)
@@ -1329,11 +1204,10 @@ void Server::handleSwitchInDirectionEvent(const Event &event)
   // jump to computer in chosen direction from center of this computer
   int32_t x = m_x;
   int32_t y = m_y;
-  BaseClientProxy *newComputer = getNeighbor(m_active, info->m_direction, x, y);
-  if (newComputer == nullptr) {
+  if (const auto newComputer = getNeighbor(info->m_direction, x, y); !newComputer) {
     LOG_VERBOSE("no neighbor %s", Config::dirName(info->m_direction));
   } else {
-    jumpToComputer(newComputer);
+    jumpToComputer(newComputer->client);
   }
 }
 
@@ -1491,7 +1365,7 @@ void Server::onScreensaver(bool activated)
 
     // jump to primary computer
     if (m_active != m_primaryClient) {
-      switchComputer(m_primaryClient, 0, 0, true);
+      switchComputer({m_primaryClient, std::nullopt}, 0, 0, true);
     }
   } else {
     // jump back to previous computer and position.  we must check
@@ -1518,7 +1392,7 @@ void Server::onScreensaver(bool activated)
       }
 
       // jump
-      switchComputer(computer, m_xSaver, m_ySaver, false);
+      switchComputer(entryTarget(computer, m_xSaver, m_ySaver), m_xSaver, m_ySaver, false);
     }
 
     // reset state
@@ -1631,11 +1505,7 @@ bool Server::onMouseMovePrimary(int32_t x, int32_t y)
   m_y = y;
 
   // get computer shape
-  int32_t ax;
-  int32_t ay;
-  int32_t aw;
-  int32_t ah;
-  m_active->getShape(ax, ay, aw, ah);
+  const auto [ax, ay, aw, ah] = activeBounds();
   int32_t zoneSize = getJumpZoneSize(m_active);
 
   // clamp position to computer
@@ -1692,12 +1562,12 @@ bool Server::onMouseMovePrimary(int32_t x, int32_t y)
     x = xs.at(i);
     y = ys.at(i);
     // get jump destination
-    BaseClientProxy *newComputer = mapToNeighbor(m_active, dir, x, y);
+    const auto newComputer = mapToNeighbor(dir, x, y);
 
     // should we switch or not?
     if (isSwitchOkay(newComputer, dir, x, y, xc, yc)) {
       // switch computer
-      switchComputer(newComputer, x, y, false);
+      switchComputer(*newComputer, x, y, false);
       return true;
     }
   }
@@ -1757,16 +1627,12 @@ void Server::onMouseMoveSecondary(int32_t dx, int32_t dy)
   m_x += dx;
   m_y += dy;
 
-  // get computer shape
-  int32_t ax;
-  int32_t ay;
-  int32_t aw;
-  int32_t ah;
-  m_active->getShape(ax, ay, aw, ah);
+  // get the bounds of the active target
+  const auto [ax, ay, aw, ah] = activeBounds();
 
   // find direction of neighbor and get the neighbor
   bool jump = true;
-  BaseClientProxy *newComputer;
+  std::optional<Target> newComputer;
   do {
     // clamp position to computer
     int32_t xc = m_x;
@@ -1794,13 +1660,12 @@ void Server::onMouseMoveSecondary(int32_t dx, int32_t dy)
       dir = Bottom;
     } else {
       // we haven't left the computer
-      newComputer = m_active;
       jump = false;
 
       // if waiting and mouse is not on the border we're waiting
       // on then stop waiting.  also if it's not on the border
       // then arm the double tap.
-      if (m_switchComputer != nullptr) {
+      if (m_switchTarget) {
         bool clearWait;
         int32_t zoneSize = m_primaryClient->getJumpZoneSize();
         switch (m_switchDir) {
@@ -1835,11 +1700,10 @@ void Server::onMouseMoveSecondary(int32_t dx, int32_t dy)
     }
 
     // try to switch computer.  get the neighbor.
-    newComputer = mapToNeighbor(m_active, dir, m_x, m_y);
+    newComputer = mapToNeighbor(dir, m_x, m_y);
 
     // see if we should switch
     if (!isSwitchOkay(newComputer, dir, m_x, m_y, xc, yc)) {
-      newComputer = m_active;
       jump = false;
     }
   } while (false);
@@ -1849,7 +1713,7 @@ void Server::onMouseMoveSecondary(int32_t dx, int32_t dy)
     int32_t newY = m_y;
 
     // switch computers
-    switchComputer(newComputer, newX, newY, false);
+    switchComputer(*newComputer, newX, newY, false);
   } else {
     // same computer.  clamp mouse to edge.
     m_x = xOld + dx;
@@ -2031,7 +1895,7 @@ void Server::forceLeaveClient(const BaseClientProxy *client)
     m_primaryClient->getCursorCenter(m_x, m_y);
 
     // stop waiting to switch to this client
-    if (active == m_switchComputer) {
+    if (m_switchTarget && active == m_switchTarget->client) {
       stopSwitch();
     }
 
@@ -2044,6 +1908,7 @@ void Server::forceLeaveClient(const BaseClientProxy *client)
 
     // cut over
     m_active = m_primaryClient;
+    m_activeDisplay.reset();
 
     // enter new computer (unless we already have because of the
     // screen saver)

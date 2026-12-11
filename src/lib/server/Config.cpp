@@ -14,6 +14,7 @@
 #include "deskflow/KeyTypes.h"
 #include "deskflow/OptionTypes.h"
 #include "net/SocketException.h"
+#include "server/DisplayTarget.h"
 #include "server/Server.h"
 
 #include <assert.h>
@@ -118,6 +119,27 @@ bool Config::addComputer(const std::string &name)
     superModifier = kModifierNameSuper;
   addOption(name, kOptionModifierMapForSuper, modifierIDValueFromString(superModifier));
 
+  return true;
+}
+
+bool Config::addDisplayCell(const std::string &computer, uint8_t display)
+{
+  const auto canonical = getCanonicalName(computer);
+  const auto base = m_map.find(canonical);
+  if (base == m_map.end() || display == 0) {
+    return false;
+  }
+
+  const auto cell = DisplayTarget{canonical, display}.cell();
+  if (m_map.contains(cell)) {
+    return true;
+  }
+
+  // a display shares the options of its computer
+  Cell displayCell;
+  displayCell.m_options = base->second.m_options;
+  m_map.try_emplace(cell, std::move(displayCell));
+  m_nameToCanonicalName.try_emplace(cell, cell);
   return true;
 }
 
@@ -657,6 +679,7 @@ void Config::readSectionLinks(ConfigReadContext &s)
     if (line[line.size() - 1] == ':') {
       // strip :
       computer = line.substr(0, line.size() - 1);
+      addDisplayCellNamed(computer);
 
       // verify we know about the computer
       if (!isComputer(computer)) {
@@ -684,6 +707,7 @@ void Config::readSectionLinks(ConfigReadContext &s)
       s.parseNameWithArgs("computer", line, "", i, dstComputer, dstArgs);
       Interval srcInterval(s.parseInterval(srcArgs));
       Interval dstInterval(s.parseInterval(dstArgs));
+      addDisplayCellNamed(dstComputer);
 
       // handle argument
       using enum Direction;
@@ -711,6 +735,13 @@ void Config::readSectionLinks(ConfigReadContext &s)
     }
   }
   throw ServerConfigReadException(s, "unexpected end of links section");
+}
+
+void Config::addDisplayCellNamed(const std::string &cell)
+{
+  if (const auto target = DisplayTarget::parse(cell); target.display && !isComputer(cell)) {
+    addDisplayCell(target.computer, *target.display);
+  }
 }
 
 void Config::readSectionAliases(ConfigReadContext &s)
@@ -1299,10 +1330,14 @@ bool ConfigReadContext::readLine(std::string &line)
       line.erase(0, i);
     }
 
-    // strip comments and then trailing whitespace
-    i = line.find('#');
-    if (i != std::string::npos) {
-      line.erase(i);
+    // strip comments and then trailing whitespace.  a comment starts with a
+    // '#' at the start of the line or after whitespace, so a display cell
+    // name like "computer#2" is not a comment.
+    for (i = line.find('#'); i != std::string::npos; i = line.find('#', i + 1)) {
+      if (i == 0 || line[i - 1] == ' ' || line[i - 1] == '\t') {
+        line.erase(i);
+        break;
+      }
     }
     i = line.find_last_not_of(" \r\t");
     if (i != std::string::npos) {
