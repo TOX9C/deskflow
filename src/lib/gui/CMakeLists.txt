@@ -44,6 +44,8 @@ add_library(${target} STATIC
   core/CoreProcess.h
   core/CursorLockStatus.cpp
   core/CursorLockStatus.h
+  core/LogLineBuffer.cpp
+  core/LogLineBuffer.h
   core/NetworkMonitor.cpp
   core/NetworkMonitor.h
   dialogs/AboutDialog.cpp

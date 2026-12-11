@@ -25,12 +25,10 @@
 #include <QFile>
 #include <QMetaEnum>
 #include <QMutexLocker>
-#include <QRegularExpression>
 
 namespace deskflow::gui {
 
 const int kRetryDelay = 1000;
-const auto kLineSplitRegex = QRegularExpression("\r|\n|\r\n");
 
 QString CoreProcess::processModeToString(const Settings::ProcessMode mode)
 {
@@ -126,14 +124,14 @@ CoreProcess::CoreProcess(const ServerConfig &serverConfig)
 void CoreProcess::onProcessReadyReadStandardOutput()
 {
   if (m_process) {
-    handleLogLines(m_process->readAllStandardOutput());
+    handleLogLines(m_stdoutLines.append(m_process->readAllStandardOutput()));
   }
 }
 
 void CoreProcess::onProcessReadyReadStandardError()
 {
   if (m_process) {
-    handleLogLines(m_process->readAllStandardError());
+    handleLogLines(m_stderrLines.append(m_process->readAllStandardError()));
   }
 }
 
@@ -173,6 +171,7 @@ void CoreProcess::checkExistingProcess()
 void CoreProcess::onProcessFinished(int exitCode, QProcess::ExitStatus)
 {
   using enum ProcessState;
+  handleLogLines({m_stdoutLines.takeRest(), m_stderrLines.takeRest()});
   setConnectionState(ConnectionState::Disconnected);
 
   if (m_retryTimer.isActive()) {
@@ -339,9 +338,8 @@ void CoreProcess::stopProcessFromDaemon()
   }
 }
 
-void CoreProcess::handleLogLines(const QString &text)
+void CoreProcess::handleLogLines(const QStringList &lines)
 {
-  const auto lines = text.split(kLineSplitRegex);
   for (const auto &line : lines) {
     if (line.isEmpty()) {
       continue;
@@ -704,7 +702,7 @@ void CoreProcess::setupDaemonLogTail(const QString &logPath)
     m_daemonFileTail->setWatchedFile(logPath);
   } else {
     m_daemonFileTail = new FileTail(logPath, this);
-    connect(m_daemonFileTail, &FileTail::newLine, this, &CoreProcess::handleLogLines);
+    connect(m_daemonFileTail, &FileTail::newLine, this, [this](const QString &line) { handleLogLines({line}); });
   }
 }
 

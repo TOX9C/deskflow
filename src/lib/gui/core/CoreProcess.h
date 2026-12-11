@@ -10,6 +10,7 @@
 #include "common/Enums.h"
 #include "common/Settings.h"
 #include "gui/FileTail.h"
+#include "gui/core/LogLineBuffer.h"
 #include "gui/config/ServerConfig.h"
 
 #include <QMutex>
@@ -111,7 +112,7 @@ private:
   void setConnectionState(ConnectionState state);
   void setProcessState(ProcessState state);
   bool checkSecureSocket(const QString &line);
-  void handleLogLines(const QString &text);
+  void handleLogLines(const QStringList &lines);
   QString correctedAddress(const QString &address) const;
   void setupDaemonLogTail(const QString &logPath);
   void checkExistingProcess();
@@ -132,6 +133,8 @@ private:
   deskflow::gui::ipc::CoreIpcClient *m_coreIpcClient = nullptr;
   deskflow::gui::ipc::DaemonIpcClient *m_daemonIpcClient = nullptr;
   FileTail *m_daemonFileTail = nullptr;
+  LogLineBuffer m_stdoutLines;
+  LogLineBuffer m_stderrLines;
   QProcess *m_process = nullptr;
   QString m_appPath;
 };
