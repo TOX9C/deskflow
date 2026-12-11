@@ -8,6 +8,8 @@
 
 #include "gui/core/CursorLockStatus.h"
 
+#include <QFile>
+#include <QTemporaryDir>
 #include <QTest>
 
 using namespace deskflow::gui;
@@ -17,6 +19,16 @@ namespace {
 std::optional<CursorLockStatus> locked(const QString &reason)
 {
   return CursorLockStatus{true, reason};
+}
+
+QString writeLog(const QTemporaryDir &dir, const QByteArray &text)
+{
+  const auto path = dir.filePath(QStringLiteral("core.log"));
+  QFile file(path);
+  if (!file.open(QIODevice::WriteOnly) || file.write(text) != text.size()) {
+    qFatal("can't write the test log");
+  }
+  return path;
 }
 
 } // namespace
@@ -73,6 +85,52 @@ void CursorLockStatusTests::text_namesComputerAndReason()
   QCOMPARE(cursorLockText("Windows-PC", {true, "manual"}), QStringLiteral("Locked to Windows-PC (manual)"));
   QCOMPARE(cursorLockText("Windows-PC", {true, QString()}), QStringLiteral("Locked to Windows-PC"));
   QCOMPARE(cursorLockText("Windows-PC", {}), QString());
+}
+
+void CursorLockStatusTests::logEndingLocked_readsLock()
+{
+  QTemporaryDir dir;
+  const auto path = writeLog(
+      dir, "[2026-12-11T05:30:00.123] INFO: cursor unlocked from current computer\r\n"
+           "[2026-12-11T05:31:00.123] INFO: cursor locked to current computer (game: valorant.exe)\r\n"
+           "[2026-12-11T05:31:00.456] INFO: switch from \"Windows-PC\" to \"MacBook-Air\" at 0,540\r\n"
+  );
+  QCOMPARE(lastCursorLockInLog(path), locked("game: valorant.exe"));
+}
+
+void CursorLockStatusTests::logEndingUnlocked_readsUnlocked()
+{
+  QTemporaryDir dir;
+  const auto path = writeLog(
+      dir, "[2026-12-11T05:31:00.123] INFO: cursor locked to current computer (game: valorant.exe)\n"
+           "[2026-12-11T05:32:00.123] INFO: cursor unlocked from current computer\n"
+  );
+  QCOMPARE(lastCursorLockInLog(path), std::optional<CursorLockStatus>(CursorLockStatus{}));
+}
+
+void CursorLockStatusTests::logWithoutLockLine_readsNothing()
+{
+  QTemporaryDir dir;
+  const auto path = writeLog(dir, "[2026-12-11T05:30:00.123] INFO: started server, waiting for clients\n");
+  QCOMPARE(lastCursorLockInLog(path), std::nullopt);
+}
+
+void CursorLockStatusTests::lockLineFarFromEnd_readsNothing()
+{
+  // only the end of the log is read, so a long log costs no more than a short one
+  QTemporaryDir dir;
+  QByteArray text = "[2026-12-11T05:31:00.123] INFO: cursor locked to current computer (manual)\n";
+  const QByteArray other = "[2026-12-11T05:31:00.456] DEBUG: keep alive\n";
+  while (text.size() < 1024 * 1024) {
+    text += other;
+  }
+  QCOMPARE(lastCursorLockInLog(writeLog(dir, text)), std::nullopt);
+}
+
+void CursorLockStatusTests::missingLog_readsNothing()
+{
+  QTemporaryDir dir;
+  QCOMPARE(lastCursorLockInLog(dir.filePath(QStringLiteral("missing.log"))), std::nullopt);
 }
 
 QTEST_MAIN(CursorLockStatusTests)

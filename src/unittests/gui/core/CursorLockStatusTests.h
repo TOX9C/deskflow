@@ -20,4 +20,9 @@ private Q_SLOTS:
   void otherLines_readNothing_data();
   void otherLines_readNothing();
   void text_namesComputerAndReason();
+  void logEndingLocked_readsLock();
+  void logEndingUnlocked_readsUnlocked();
+  void logWithoutLockLine_readsNothing();
+  void lockLineFarFromEnd_readsNothing();
+  void missingLog_readsNothing();
 };

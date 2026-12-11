@@ -24,6 +24,10 @@ struct CursorLockStatus
 //! The lock state that a core log line announces, or none when the line is about something else
 std::optional<CursorLockStatus> parseCursorLockLine(const QString &line);
 
+//! The lock state that the last lock line near the end of the log file at \p logPath announces,
+//! or none when that part of the file has no lock line
+std::optional<CursorLockStatus> lastCursorLockInLog(const QString &logPath);
+
 //! The status bar text for \p status, such as "Locked to Windows-PC (game: valorant.exe)", empty while unlocked
 QString cursorLockText(const QString &computerName, const CursorLockStatus &status);
 

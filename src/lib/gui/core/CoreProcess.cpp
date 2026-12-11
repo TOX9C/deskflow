@@ -704,6 +704,12 @@ void CoreProcess::setupDaemonLogTail(const QString &logPath)
     m_daemonFileTail = new FileTail(logPath, this);
     connect(m_daemonFileTail, &FileTail::newLine, this, [this](const QString &line) { handleLogLines({line}); });
   }
+
+  // the tail starts at the end of the file, and the core logs the lock only when it changes,
+  // so a core that was already running may hold a lock that only the earlier lines tell of
+  if (const auto lock = lastCursorLockInLog(logPath); lock.has_value()) {
+    Q_EMIT cursorLockRecovered(*lock);
+  }
 }
 
 void CoreProcess::clearSettings()

@@ -10,6 +10,7 @@
 #include "common/Enums.h"
 #include "common/Settings.h"
 #include "gui/FileTail.h"
+#include "gui/core/CursorLockStatus.h"
 #include "gui/core/LogLineBuffer.h"
 #include "gui/config/ServerConfig.h"
 
@@ -84,6 +85,7 @@ public:
 Q_SIGNALS:
   void error(deskflow::gui::CoreProcess::Error error);
   void logLine(const QString &line);
+  void cursorLockRecovered(const deskflow::gui::CursorLockStatus &status);
   void connectionStateChanged(deskflow::core::ConnectionState state);
   void processStateChanged(deskflow::core::ProcessState state);
   void secureSocket(bool enabled);

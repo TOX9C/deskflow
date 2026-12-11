@@ -488,6 +488,7 @@ private:
   deskflow::server::CursorLock m_cursorLock;
   // the lock reason last logged, none while unlocked
   std::optional<std::string> m_publishedLockReason;
+  bool m_lockPublished = false;
 
   bool m_defaultLockToComputerState = false;
   bool m_disableLockToComputer = false;

@@ -1323,9 +1323,11 @@ void Server::setAutoGameLock(std::optional<std::string> game)
 void Server::publishCursorLock()
 {
   const auto reason = m_cursorLock.reason(m_active == m_primaryClient);
-  if (reason == m_publishedLockReason) {
+  // the first state is logged too, so the last lock line in a log is always from the running server
+  if (m_lockPublished && reason == m_publishedLockReason) {
     return;
   }
+  m_lockPublished = true;
   m_publishedLockReason = reason;
 
   if (reason.has_value()) {
