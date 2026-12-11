@@ -44,6 +44,7 @@
 #include <QMessageBox>
 #include <QNetworkAccessManager>
 #include <QNetworkInterface>
+#include <QPainter>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QRegularExpressionValidator>
@@ -58,6 +59,49 @@
 #endif
 
 using namespace deskflow::gui;
+
+namespace {
+
+//! \p base with a padlock in its lower right corner, the tray icon while the cursor is locked
+QIcon withLockBadge(const QIcon &base)
+{
+  QPixmap pixmap = base.pixmap(QSize(64, 64));
+  if (pixmap.isNull()) {
+    return base;
+  }
+
+  const QSizeF size = pixmap.deviceIndependentSize();
+  const QRectF body(size.width() * 0.48, size.height() * 0.6, size.width() * 0.48, size.height() * 0.38);
+  const QRectF shackle(
+      body.left() + body.width() * 0.22, body.top() - body.height() * 0.55, body.width() * 0.56, body.height() * 1.1
+  );
+  const qreal stroke = size.width() * 0.08;
+
+  QPainter painter(&pixmap);
+  painter.setRenderHint(QPainter::Antialiasing);
+
+  // clear a margin so the padlock reads apart from the logo, also in a mask icon
+  painter.setCompositionMode(QPainter::CompositionMode_Clear);
+  painter.setPen(QPen(Qt::black, stroke * 2.5));
+  painter.drawArc(shackle, 0, 180 * 16);
+  painter.setBrush(Qt::black);
+  painter.drawRoundedRect(body.adjusted(-stroke, -stroke, stroke, stroke), stroke, stroke);
+
+  painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
+  painter.setPen(QPen(QColor(0xf0, 0xa0, 0x20), stroke));
+  painter.setBrush(Qt::NoBrush);
+  painter.drawArc(shackle, 0, 180 * 16);
+  painter.setPen(Qt::NoPen);
+  painter.setBrush(QColor(0xf0, 0xa0, 0x20));
+  painter.drawRoundedRect(body, stroke * 0.6, stroke * 0.6);
+  painter.end();
+
+  QIcon icon(pixmap);
+  icon.setIsMask(base.isMask());
+  return icon;
+}
+
+} // namespace
 
 MainWindow::MainWindow()
     : ui{std::make_unique<Ui::MainWindow>()},
@@ -746,12 +790,16 @@ void MainWindow::setTrayIcon()
 {
   static const auto fallbackPath = QStringLiteral(":/icons/%1-%2/apps/64/%3");
 
+  const auto setIcon = [this](const QIcon &icon) {
+    m_trayIcon->setIcon(m_cursorLock.locked ? withLockBadge(icon) : icon);
+  };
+
   QString themeIcon = kRevFqdnName;
   if (!Settings::value(Settings::Gui::SymbolicTrayIcon).toBool()) {
     if (deskflow::platform::isMac())
-      m_trayIcon->setIcon(QIcon::fromTheme(themeIcon));
+      setIcon(QIcon::fromTheme(themeIcon));
     else
-      m_trayIcon->setIcon(QIcon(fallbackPath.arg(kAppId, QStringLiteral("dark"), themeIcon)));
+      setIcon(QIcon(fallbackPath.arg(kAppId, QStringLiteral("dark"), themeIcon)));
     return;
   }
 
@@ -764,18 +812,33 @@ void MainWindow::setTrayIcon()
     );
     const QString theme = settings.value(QStringLiteral("SystemUsesLightTheme"), 1).toBool() ? QStringLiteral("light")
                                                                                              : QStringLiteral("dark");
-    m_trayIcon->setIcon(QIcon(fallbackPath.arg(kAppId, theme, themeIcon)));
+    setIcon(QIcon(fallbackPath.arg(kAppId, theme, themeIcon)));
     return;
   }
 
   auto icon = QIcon::fromTheme(themeIcon, QIcon(fallbackPath.arg(kAppId, iconMode(), themeIcon)));
   icon.setIsMask(true);
-  m_trayIcon->setIcon(icon);
+  setIcon(icon);
 }
 
 void MainWindow::handleLogLine(const QString &line)
 {
   m_logDock->appendLine(line);
+  if (const auto lock = parseCursorLockLine(line); lock.has_value()) {
+    setCursorLock(*lock);
+  }
+}
+
+void MainWindow::setCursorLock(const CursorLockStatus &status)
+{
+  if (status == m_cursorLock) {
+    return;
+  }
+  m_cursorLock = status;
+  const auto text = cursorLockText(Settings::value(Settings::Core::ComputerName).toString(), status);
+  m_statusBar->setCursorLock(text);
+  m_trayIcon->setToolTip(text.isEmpty() ? kAppName : text);
+  setTrayIcon();
 }
 
 void MainWindow::handleUnrecognisedClient(const QString &clientName)
@@ -961,6 +1024,9 @@ void MainWindow::coreProcessStateChanged(ProcessState state)
 {
   using enum ProcessState;
   updateStatus();
+  if (state != Started) {
+    setCursorLock({});
+  }
   if (state == Started) {
     qDebug() << "recording that core has started";
     Settings::setValue(Settings::Gui::AutoStartCore, true);

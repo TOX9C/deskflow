@@ -18,6 +18,7 @@
 #include "VersionChecker.h"
 #include "config/ServerConfig.h"
 #include "gui/core/CoreProcess.h"
+#include "gui/core/CursorLockStatus.h"
 #include "gui/core/NetworkMonitor.h"
 #include "net/Fingerprint.h"
 
@@ -125,6 +126,7 @@ private:
   void secureSocket(bool secureSocket);
   void connectSlots();
   void handleLogLine(const QString &line);
+  void setCursorLock(const deskflow::gui::CursorLockStatus &status);
   void updateFingerprintButton();
   void updateComputerName();
   void saveSettings() const;
@@ -179,6 +181,7 @@ private:
   QStringList m_checkedClients;
   QStringList m_checkedServers;
   QSystemTrayIcon *m_trayIcon = nullptr;
+  deskflow::gui::CursorLockStatus m_cursorLock;
   QLocalServer *m_guiDupeChecker = nullptr;
   deskflow::gui::ipc::DaemonIpcClient *m_daemonIpcClient = nullptr;
 

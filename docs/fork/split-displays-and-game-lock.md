@@ -146,7 +146,13 @@ The lock state shows in two places only. Nothing appears over the screen.
 - The tray icon changes to a locked variant while the lock is on.
 - The main window status bar shows the lock and its reason, for example `Locked to Windows-PC (game: valorant.exe)`.
 
-The GUI learns the lock state from the core log. The server already logs `cursor locked to current computer`, and the change adds the reason to that line.
+The GUI learns the lock state from the core log. `Server::publishCursorLock` writes one line each time the lock or its reason changes:
+
+- `cursor locked to current computer (game: valorant.exe)`
+- `cursor locked to current computer (manual)`, which also covers the default lock state
+- `cursor unlocked from current computer`
+
+`parseCursorLockLine` in `src/lib/gui/core/CursorLockStatus.h` reads these lines, and `MainWindow` updates the tray icon and status bar from it. The GUI shows no lock while the core is not running. The lines are INFO lines, so a log level that hides INFO lines, such as Warning, also hides the indicator.
 
 ## Build and delivery
 

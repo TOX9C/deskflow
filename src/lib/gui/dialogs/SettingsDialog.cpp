@@ -21,8 +21,29 @@
 #include <QDir>
 #include <QFileDialog>
 #include <QMessageBox>
+#include <QPlainTextEdit>
 
 using namespace deskflow::gui;
+
+namespace {
+
+QStringList exeList(const QPlainTextEdit *edit)
+{
+  QStringList list;
+  for (const auto &line : edit->toPlainText().split(QLatin1Char('\n'))) {
+    if (const auto exe = line.trimmed(); !exe.isEmpty()) {
+      list.append(exe);
+    }
+  }
+  return list;
+}
+
+void showExeList(QPlainTextEdit *edit, const QVariant &list)
+{
+  edit->setPlainText(list.toStringList().join(QLatin1Char('\n')));
+}
+
+} // namespace
 
 SettingsDialog::SettingsDialog(QWidget *parent, const ServerConfig &serverConfig)
     : QDialog(parent),
@@ -34,6 +55,10 @@ SettingsDialog::SettingsDialog(QWidget *parent, const ServerConfig &serverConfig
   ui->setupUi(this);
   layout()->addWidget(m_buttonBox);
   ui->tabWidget->setCurrentIndex(0);
+
+  // the game lock only watches the foreground window on a Windows server
+  if (!deskflow::platform::isWindows())
+    ui->tabWidget->removeTab(ui->tabWidget->indexOf(ui->tabGameLock));
 
   // these are enabled by the control next to them
   ui->lineCommandEnter->setEnabled(false);
@@ -142,6 +167,8 @@ void SettingsDialog::initConnections() const
   connect(ui->cbRunExitCommand, &QCheckBox::toggled, this, &SettingsDialog::setButtonBoxEnabledButtons);
   connect(ui->lineCommandEnter, &QLineEdit::textChanged, this, &SettingsDialog::setButtonBoxEnabledButtons);
   connect(ui->lineCommandExit, &QLineEdit::textChanged, this, &SettingsDialog::setButtonBoxEnabledButtons);
+  connect(ui->textGameLockNever, &QPlainTextEdit::textChanged, this, &SettingsDialog::setButtonBoxEnabledButtons);
+  connect(ui->textGameLockAlways, &QPlainTextEdit::textChanged, this, &SettingsDialog::setButtonBoxEnabledButtons);
   connect(Settings::instance(), &Settings::settingsWritableChanged, this, &SettingsDialog::updateControls);
 }
 
@@ -242,6 +269,8 @@ void SettingsDialog::accept()
   Settings::setValue(Settings::Core::EnableExitCommand, ui->cbRunExitCommand->isChecked());
   Settings::setValue(Settings::Core::ComputerEnterCommand, ui->lineCommandEnter->text());
   Settings::setValue(Settings::Core::ComputerExitCommand, ui->lineCommandExit->text());
+  Settings::setValue(Settings::Server::GameLockNever, exeList(ui->textGameLockNever));
+  Settings::setValue(Settings::Server::GameLockAlways, exeList(ui->textGameLockAlways));
 
   Settings::ProcessMode mode;
   if (ui->groupService->isChecked())
@@ -270,6 +299,8 @@ void SettingsDialog::loadFromConfig()
   ui->cbRunExitCommand->setChecked(Settings::value(Settings::Core::EnableExitCommand).toBool());
   ui->lineCommandEnter->setText(Settings::value(Settings::Core::ComputerEnterCommand).toString());
   ui->lineCommandExit->setText(Settings::value(Settings::Core::ComputerExitCommand).toString());
+  showExeList(ui->textGameLockNever, Settings::value(Settings::Server::GameLockNever));
+  showExeList(ui->textGameLockAlways, Settings::value(Settings::Server::GameLockAlways));
 
   const auto processMode = Settings::value(Settings::Core::ProcessMode).value<Settings::ProcessMode>();
   ui->groupService->setChecked(processMode == Settings::ProcessMode::Service);
@@ -390,6 +421,8 @@ void SettingsDialog::updateControls()
   ui->cbRunExitCommand->setEnabled(writable);
   ui->lineCommandEnter->setEnabled(writable && ui->cbRunEnterCommand->isChecked());
   ui->lineCommandExit->setEnabled(writable && ui->cbRunExitCommand->isChecked());
+  ui->textGameLockNever->setEnabled(writable);
+  ui->textGameLockAlways->setEnabled(writable);
 
   // Portable mode only ever applies to Windows.
   // Daemon options should only be available on Windows when *not* in portable mode.
@@ -444,6 +477,8 @@ bool SettingsDialog::isModified() const
       (ui->cbRunExitCommand->isChecked() != Settings::value(Settings::Core::EnableExitCommand).toBool()) ||
       (ui->lineCommandEnter->text() != Settings::value(Settings::Core::ComputerEnterCommand).toString()) ||
       (ui->lineCommandExit->text() != Settings::value(Settings::Core::ComputerExitCommand).toString()) ||
+      (exeList(ui->textGameLockNever) != Settings::value(Settings::Server::GameLockNever).toStringList()) ||
+      (exeList(ui->textGameLockAlways) != Settings::value(Settings::Server::GameLockAlways).toStringList()) ||
       (I18N::nativeTo639Name(ui->comboLanguage->currentText()) != Settings::value(Settings::Core::Language).toString());
 
   if (!ignoreInterface)
@@ -480,6 +515,8 @@ bool SettingsDialog::isDefault() const
       (ui->lineCommandExit->text() == Settings::defaultValue(Settings::Core::ComputerExitCommand).toString()) &&
       (ui->cbRunEnterCommand->isChecked() == Settings::defaultValue(Settings::Core::EnableEnterCommand).toBool()) &&
       (ui->cbRunExitCommand->isChecked() == Settings::defaultValue(Settings::Core::EnableExitCommand).toBool()) &&
+      (exeList(ui->textGameLockNever) == Settings::defaultValue(Settings::Server::GameLockNever).toStringList()) &&
+      (exeList(ui->textGameLockAlways) == Settings::defaultValue(Settings::Server::GameLockAlways).toStringList()) &&
       (ui->comboLanguage->currentText() == "English")
   );
 }
@@ -501,6 +538,8 @@ void SettingsDialog::resetToDefault()
   ui->cbRunExitCommand->setChecked(Settings::defaultValue(Settings::Core::EnableExitCommand).toBool());
   ui->lineCommandEnter->setText(Settings::defaultValue(Settings::Core::ComputerEnterCommand).toString());
   ui->lineCommandExit->setText(Settings::defaultValue(Settings::Core::ComputerExitCommand).toString());
+  showExeList(ui->textGameLockNever, Settings::defaultValue(Settings::Server::GameLockNever));
+  showExeList(ui->textGameLockAlways, Settings::defaultValue(Settings::Server::GameLockAlways));
 
   const auto autoHide = Settings::defaultValue(Settings::Gui::Autohide).toBool();
   ui->rbCloseToTray->setChecked(autoHide);
