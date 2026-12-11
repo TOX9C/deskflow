@@ -26,6 +26,9 @@
   </CPackWiXFragment>
 
   <CPackWiXFragment Id="#PRODUCT">
+    <!-- Costing must not skip older bundled DLLs that RemoveExistingProducts will delete. -->
+    <SetProperty Id="REINSTALLMODE" Value="amus" Before="CostInitialize" Condition="WIX_UPGRADE_DETECTED" />
+
     <Property Id="VC_REDIST_INSTALLED">
       <RegistrySearch
         Id="FindVCRedist"
