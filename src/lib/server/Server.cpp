@@ -135,6 +135,9 @@ Server::Server(ServerConfig &config, PrimaryClient *primaryClient, deskflow::Com
   // add connection
   addClient(m_primaryClient);
 
+  // the cursor starts where addClient found it on the primary computer
+  m_primaryClient->getJumpCursorPos(m_x, m_y);
+
   // set initial configuration
   setConfig(config);
 
