@@ -75,7 +75,7 @@ A client that never sends `DDSP` behaves as it does today when the layout uses i
 
 The server GUI writes `section: links` from grid adjacency in `ServerConfig.cpp`. Each tile gets a **Display** setting in `ComputerSettingsDialog` with the choices **Whole computer** and **Display 1** to **Display 8**. The tile writes its name to the config file as `name#n`. Two tiles can use the same computer name if their display numbers differ. The server tile has no Display setting.
 
-The settings of a computer, such as modifier keys and dead corners, are stored by computer name, so all tiles of one computer share them. The dialog shows them as soon as a tile is named after a computer in the layout, and saving one tile updates the others.
+The settings of a computer, such as modifier keys and dead corners, are stored by computer name, so all tiles of one computer share them. The dialog shows them as soon as a tile is named after a computer in the layout, and saving one tile updates the others. When the name stops matching, the dialog shows the tile's own settings again.
 
 For the target desk, the grid row is:
 

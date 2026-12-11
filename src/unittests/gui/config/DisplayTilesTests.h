@@ -19,6 +19,7 @@ private Q_SLOTS:
   void serverConfig_wholeComputerTilesWriteNamesAsBefore();
   void hasTile_allowsOneTilePerDisplay();
   void shareComputerSettings_keepsEachTilesDisplay();
+  void settingsDialog_nameStopsMatching_showsTileSettingsAgain();
   void saveAndLoad_keepsDisplay();
 
 private:

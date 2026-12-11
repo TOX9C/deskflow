@@ -10,7 +10,10 @@
 #include "gui/config/Computer.h"
 #include "gui/config/ComputerList.h"
 #include "gui/config/ServerConfig.h"
+#include "gui/dialogs/ComputerSettingsDialog.h"
 
+#include <QLineEdit>
+#include <QSpinBox>
 #include <QTest>
 #include <QTextStream>
 
@@ -150,6 +153,36 @@ void DisplayTilesTests::shareComputerSettings_keepsEachTilesDisplay()
   QCOMPARE(computers[2].display(), 2);
   QCOMPARE(computers[0].display(), 1);
   QCOMPARE(computers[1].switchCornerSize(), 0);
+}
+
+void DisplayTilesTests::settingsDialog_nameStopsMatching_showsTileSettingsAgain()
+{
+  ComputerList computers(2);
+  EditedComputer mac(tile("MacBook-Air", 1));
+  mac.setSwitchCornerSize(42);
+  computers.append(mac);
+  EditedComputer laptop(tile("Laptop", 2));
+  laptop.setSwitchCornerSize(7);
+  computers.append(laptop);
+
+  ComputerSettingsDialog dialog(nullptr, &computers[1], &computers);
+  auto *name = dialog.findChild<QLineEdit *>(QStringLiteral("lineNameEdit"));
+  auto *cornerSize = dialog.findChild<QSpinBox *>(QStringLiteral("sbSwitchCornerSize"));
+  QVERIFY(name != nullptr && cornerSize != nullptr);
+
+  // the user changes a setting, then renames the tile
+  cornerSize->setValue(9);
+  QTest::keyClicks(name, QStringLiteral("-2"));
+  QCOMPARE(cornerSize->value(), 9);
+
+  // a tile named after the Mac shows the Mac's settings
+  name->clear();
+  QTest::keyClicks(name, QStringLiteral("MacBook-Air"));
+  QCOMPARE(cornerSize->value(), 42);
+
+  // a name no other tile has shows this tile's own settings again
+  QTest::keyClicks(name, QStringLiteral("-2"));
+  QCOMPARE(cornerSize->value(), 7);
 }
 
 void DisplayTilesTests::saveAndLoad_keepsDisplay()

@@ -45,4 +45,6 @@ private:
   std::unique_ptr<Ui::ComputerSettingsDialog> ui;
   Computer *m_computer;
   ComputerList *m_computers;
+  // the other tile whose settings the dialog shows because the name matches it
+  const Computer *m_sharingWith = nullptr;
 };

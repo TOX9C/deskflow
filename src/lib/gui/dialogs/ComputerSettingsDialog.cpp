@@ -100,13 +100,17 @@ void ComputerSettingsDialog::showComputerSettings(const Computer &computer)
 
 void ComputerSettingsDialog::nameChanged(const QString &name)
 {
-  // a tile named after a computer in the layout stands for that computer, so show its settings
+  // a tile named after a computer in the layout stands for that computer, so show its settings,
+  // and once the name stops matching, show this tile's own settings again
   if (m_computers == nullptr) {
     return;
   }
-  if (const auto *existing = m_computers->findComputer(name, m_computer); existing != nullptr) {
-    showComputerSettings(*existing);
+  const auto *existing = m_computers->findComputer(name, m_computer);
+  if (existing == m_sharingWith) {
+    return;
   }
+  m_sharingWith = existing;
+  showComputerSettings(existing != nullptr ? *existing : *m_computer);
 }
 
 void ComputerSettingsDialog::revalidateName() const
