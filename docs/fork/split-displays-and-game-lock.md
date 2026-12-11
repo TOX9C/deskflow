@@ -1,0 +1,144 @@
+# Split displays and game lock
+
+This document explains two changes in this fork of Deskflow and why they are shaped the way they are.
+
+The target desk has three screens in a row:
+
+```
+[ MacBook built-in ]  [ Windows monitor ]  [ Mac external monitor ]
+      Mac display        Windows (server)        Mac display
+```
+
+The Windows PC is the server. The keyboard and mouse are on the Windows PC. The Mac is a client.
+
+## Problem 1: the Mac is one rectangle
+
+Deskflow treats every computer as one rectangle. On the client, `OSXComputer` joins all active displays into one bounding box and reports it to the server in the `DINF` message. The server tracks the client cursor from mouse deltas in `Server::onMouseMoveSecondary` and checks the edges of that one box.
+
+As a result, the Mac can sit on one side of Windows only. To reach the external monitor, you leave Windows to the left, cross the built-in display, and continue right.
+
+### Behavior after the change
+
+- Moving off the right edge of Windows enters the left edge of the external monitor.
+- Moving off the left edge of Windows enters the right edge of the built-in display.
+- The right edge of the built-in display and the left edge of the external monitor both lead back to Windows.
+- The two Mac displays do not connect to each other through Deskflow. A link between them is possible in the layout, but the default layout has none.
+
+### Data shape
+
+Each layout tile can target one display of a computer instead of the whole computer.
+
+```cpp
+// One display of a client, in that client's own coordinates.
+struct DisplayRect {
+  int32_t x, y, w, h;
+};
+
+// Parsed once from a layout name such as "MacBook-Air#2".
+struct DisplayTarget {
+  std::string computer;            // "MacBook-Air"
+  std::optional<uint8_t> display;  // 2, or none for the whole computer
+};
+```
+
+Display numbers start at 1 and follow the macOS arrangement from left to right, then from top to bottom. Display 1 is the leftmost display in **System Settings > Displays > Arrange**.
+
+The server keeps one more piece of state next to `m_active`. That state is the active display index, which is empty when the whole computer is active. Every edge check on a secondary computer uses the rectangle of the active display when one is set, and the whole shape when none is set.
+
+### Protocol
+
+1. The client sends a new message, `DDSP`, after `DINF`. `DDSP` carries the list of display rectangles.
+2. The client also sends `DDSP` when macOS reports a display change through `CGDisplayRegisterReconfigurationCallback`.
+3. A new `ClientProxy1_9` handles `DDSP`. This follows the existing pattern of one proxy class per protocol minor version.
+4. The protocol minor version goes from 8 to 9. An upstream Deskflow server or client at 1.8 does not get the message.
+
+A client that never sends `DDSP` behaves as it does today. A layout name with `#n` that points at a missing display falls back to the whole computer and logs a warning.
+
+### Layout editor
+
+The server GUI writes `section: links` from grid adjacency in `ServerConfig.cpp`. Each tile gets a **Display** setting in `ComputerSettingsDialog` with the choices **Whole computer**, **Display 1**, **Display 2**, and so on. The tile writes its name to the config file as `name#n`. Two tiles can use the same computer name if their display numbers differ.
+
+For the target desk, the grid row is:
+
+```
+[ MacBook-Air #1 ] [ Windows-PC ] [ MacBook-Air #2 ]
+```
+
+### Rejected alternative: rearrange the Mac displays
+
+A change with no code is possible. Arrange the external monitor to the left of the built-in display in macOS, and link the Mac to both sides of Windows in a hand-written config file. Each Windows edge then enters the correct Mac display.
+
+This fork does not use that approach, for three reasons:
+
+- On the Mac's own trackpad, the cursor moves the wrong way between the two displays.
+- The right edge of the external monitor wraps to the far left built-in display.
+- The GUI layout editor cannot express the same computer on two sides, so the config must be edited by hand.
+
+## Problem 2: games lose the cursor
+
+When a game runs full screen on Windows, the cursor can hit a screen edge and jump to the Mac. Today the only guard is a manual one. **Scroll Lock** toggles `Server::m_lockedToComputer`.
+
+### Behavior after the change
+
+The server locks the cursor to Windows when all of these are true:
+
+- The cursor is on Windows. The auto-lock never holds the cursor on the Mac.
+- The foreground app is a game by the rules in the decision table that follows.
+
+| Foreground app | Result |
+| --- | --- |
+| In the **Never lock** list | No lock |
+| In the **Always lock** list | Lock |
+| Covers its whole monitor (full screen or borderless) | Lock |
+| Anything else | No lock |
+
+The **Never lock** list starts with the common browsers and video players: `chrome.exe`, `msedge.exe`, `firefox.exe`, `brave.exe`, `opera.exe`, `vlc.exe`, and `mpv.exe`. Full-screen YouTube in a browser therefore does not lock the cursor.
+
+**Scroll Lock** still works as a manual override.
+
+### Data shape
+
+The lock becomes two sources instead of one boolean:
+
+```cpp
+enum class LockSource { Manual, AutoGame };
+
+struct CursorLock {
+  bool manual = false;                 // toggled by Scroll Lock
+  std::optional<std::string> autoGame; // exe name while a game holds the lock
+  bool active() const { return manual || autoGame.has_value(); }
+};
+```
+
+`Server::isLockedToComputerServer()` returns `CursorLock::active()`. The auto source only counts while `m_active == m_primaryClient`.
+
+### Detection on Windows
+
+A new class in `src/lib/platform/` watches the foreground window with `SetWinEventHook(EVENT_SYSTEM_FOREGROUND)` and `EVENT_OBJECT_LOCATIONCHANGE`. For each change, the class does these steps:
+
+1. Skip the shell windows `Progman` and `WorkerW`.
+2. Read the exe name with `GetWindowThreadProcessId` and `QueryFullProcessImageNameW`.
+3. Compare the window rectangle with the monitor rectangle from `MonitorFromWindow` and `GetMonitorInfoW`.
+4. Apply the decision table and report the result to the server.
+
+The two lists live in the GUI settings. The core already reads settings directly through `Settings::value`, as `Config.cpp` does for corner options.
+
+### Lock indicator
+
+The lock state shows in two places only. Nothing appears over the screen.
+
+- The tray icon changes to a locked variant while the lock is on.
+- The main window status bar shows the lock and its reason, for example `Locked to Windows-PC (game: valorant.exe)`.
+
+The GUI learns the lock state from the core log. The server already logs `cursor locked to current computer`, and the change adds the reason to that line.
+
+## Build and delivery
+
+The Windows PC runs the server, so both changes need a Windows build. The fork's GitHub Actions workflows build the Windows installer and the macOS app. The Mac also needs the new client for the split displays feature, because the client sends `DDSP`.
+
+## Order of work
+
+1. Split displays: protocol message, Mac client sender, server routing, and unit tests for edge routing.
+2. Split displays: layout editor **Display** setting.
+3. Game lock: `CursorLock` model and the Windows detector.
+4. Game lock: settings lists, tray icon, and status bar.
