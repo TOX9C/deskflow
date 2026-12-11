@@ -13,6 +13,7 @@
 #include <QTest>
 
 using namespace deskflow::gui;
+using deskflow::core::ProcessState;
 
 namespace {
 
@@ -144,6 +145,61 @@ void CursorLockStatusTests::missingLog_readsNothing()
 {
   QTemporaryDir dir;
   QCOMPARE(lastCursorLockInLog(dir.filePath(QStringLiteral("missing.log"))), std::nullopt);
+}
+
+void CursorLockStatusTests::coreStartLine_beginsRun()
+{
+  // written by App::run in every core process, server or client
+  QVERIFY(isCoreStartLine("[2026-12-11T05:40:00.123] INFO: starting core"));
+  QVERIFY(isCoreStartLine("[2026-12-11T05:40:00.123] INFO: starting core\r"));
+  QVERIFY(!isCoreStartLine("[2026-12-11T05:40:00.123] DEBUG: starting core thread"));
+  QVERIFY(!isCoreStartLine("[2026-12-11T05:40:00.123] INFO: cursor unlocked from current computer"));
+}
+
+void CursorLockStatusTests::lockFromEarlierRun_readsNothing()
+{
+  // a server stopped while locked, then a client core started and logs to the same file
+  QTemporaryDir dir;
+  const auto path = writeLog(
+      dir, "[2026-12-11T05:31:00.123] INFO: cursor locked to current computer (game: valorant.exe)\n"
+           "[2026-12-11T05:32:00.123] INFO: core stopped successfully\n"
+           "[2026-12-11T05:40:00.123] INFO: starting core\n"
+           "[2026-12-11T05:40:00.456] NOTE: connected to server\n"
+  );
+  QCOMPARE(lastCursorLockInLog(path), std::nullopt);
+}
+
+void CursorLockStatusTests::lockAfterCoreStart_readsLock()
+{
+  QTemporaryDir dir;
+  const auto path = writeLog(
+      dir, "[2026-12-11T05:31:00.123] INFO: cursor unlocked from current computer\n"
+           "[2026-12-11T05:40:00.123] INFO: starting core\n"
+           "[2026-12-11T05:40:00.456] INFO: cursor locked to current computer (manual)\n"
+  );
+  QCOMPARE(lastCursorLockInLog(path), locked("manual"));
+}
+
+void CursorLockStatusTests::runningServer_recoversLock()
+{
+  QTemporaryDir dir;
+  const auto path = writeLog(dir, "[2026-12-11T05:31:00.123] INFO: cursor locked to current computer (manual)\n");
+  QCOMPARE(recoverCursorLock(path, Settings::CoreMode::Server, ProcessState::Started), locked("manual"));
+}
+
+void CursorLockStatusTests::runningClient_recoversNothing()
+{
+  // the lock line is from a server that ran before, so it says nothing about the client
+  QTemporaryDir dir;
+  const auto path = writeLog(dir, "[2026-12-11T05:31:00.123] INFO: cursor locked to current computer (manual)\n");
+  QCOMPARE(recoverCursorLock(path, Settings::CoreMode::Client, ProcessState::Started), std::nullopt);
+}
+
+void CursorLockStatusTests::stoppedServer_recoversNothing()
+{
+  QTemporaryDir dir;
+  const auto path = writeLog(dir, "[2026-12-11T05:31:00.123] INFO: cursor locked to current computer (manual)\n");
+  QCOMPARE(recoverCursorLock(path, Settings::CoreMode::Server, ProcessState::Stopped), std::nullopt);
 }
 
 QTEST_MAIN(CursorLockStatusTests)

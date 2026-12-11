@@ -26,4 +26,10 @@ private Q_SLOTS:
   void lockLineFarFromEnd_readsNothing();
   void lockLineStartingWindow_readsLock();
   void missingLog_readsNothing();
+  void coreStartLine_beginsRun();
+  void lockFromEarlierRun_readsNothing();
+  void lockAfterCoreStart_readsLock();
+  void runningServer_recoversLock();
+  void runningClient_recoversNothing();
+  void stoppedServer_recoversNothing();
 };

@@ -827,6 +827,8 @@ void MainWindow::handleLogLine(const QString &line)
   m_logDock->appendLine(line);
   if (const auto lock = parseCursorLockLine(line); lock.has_value()) {
     setCursorLock(*lock);
+  } else if (isCoreStartLine(line)) {
+    setCursorLock({}); // a lock recovered from the run before no longer holds
   }
 }
 

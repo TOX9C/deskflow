@@ -29,6 +29,13 @@ std::optional<CursorLockStatus> parseCursorLockLine(const QString &line)
   return std::nullopt;
 }
 
+bool isCoreStartLine(const QString &line)
+{
+  // written by App::run
+  static const QRegularExpression start(QStringLiteral(R"(\bstarting core\s*$)"));
+  return start.match(line).hasMatch();
+}
+
 std::optional<CursorLockStatus> lastCursorLockInLog(const QString &logPath)
 {
   QFile log(logPath);
@@ -48,8 +55,21 @@ std::optional<CursorLockStatus> lastCursorLockInLog(const QString &logPath)
     if (auto lock = parseCursorLockLine(*line); lock.has_value()) {
       return lock;
     }
+    if (isCoreStartLine(*line)) {
+      return std::nullopt; // the lines before are from an earlier run
+    }
   }
   return std::nullopt;
+}
+
+std::optional<CursorLockStatus>
+recoverCursorLock(const QString &logPath, Settings::CoreMode mode, deskflow::core::ProcessState state)
+{
+  // only a server locks the cursor, and the lock lines of a server that stopped tell of no lock now
+  if (mode != Settings::CoreMode::Server || state != deskflow::core::ProcessState::Started) {
+    return std::nullopt;
+  }
+  return lastCursorLockInLog(logPath);
 }
 
 QString cursorLockText(const QString &computerName, const CursorLockStatus &status)
